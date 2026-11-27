@@ -127,9 +127,12 @@ export default function JobCardDetailPage() {
           </div>
 
           <div className="d-flex gap-2">
+            <Link href={`/job-cards/${jobCard.id}/print`} className="btn btn-outline-dark btn-sm" target="_blank" title="Print Official Job Card">
+              <i className="bi bi-printer me-1"></i> Print Job Card
+            </Link>
             {invoice ? (
               <Link href={`/invoices/${invoice.id}/print`} className="btn btn-primary btn-sm" target="_blank">
-                <i className="bi bi-printer me-1"></i> Preview Attachment Cash Invoice
+                <i className="bi bi-receipt me-1"></i> Preview Attachment Cash Invoice
               </Link>
             ) : !isMechanic ? (
               <button

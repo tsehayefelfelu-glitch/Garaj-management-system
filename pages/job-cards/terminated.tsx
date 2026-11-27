@@ -162,6 +162,14 @@ export default function TerminatedJobCardsPage() {
                         </td>
                         <td className="text-end no-print">
                           <div className="btn-group btn-group-sm">
+                            <Link
+                              href={`/job-cards/${jc.id}/print`}
+                              className="btn btn-outline-dark"
+                              title="Print Job Card"
+                              target="_blank"
+                            >
+                              <i className="bi bi-printer me-1"></i> Card
+                            </Link>
                             {invoice ? (
                               <Link
                                 href={`/invoices/${invoice.id}/print`}
@@ -169,17 +177,16 @@ export default function TerminatedJobCardsPage() {
                                 title="Print Attachment Cash Invoice"
                                 target="_blank"
                               >
-                                <i className="bi bi-printer me-1"></i> Preview Attachment
+                                <i className="bi bi-receipt me-1"></i> Invoice
                               </Link>
-                            ) : (
-                              <Link
-                                href={`/job-cards/${jc.id}`}
-                                className="btn btn-outline-secondary"
-                                title="View Details"
-                              >
-                                <i className="bi bi-eye"></i> View
-                              </Link>
-                            )}
+                            ) : null}
+                            <Link
+                              href={`/job-cards/${jc.id}`}
+                              className="btn btn-outline-secondary"
+                              title="View Details"
+                            >
+                              <i className="bi bi-eye"></i> View
+                            </Link>
                           </div>
                         </td>
                       </tr>

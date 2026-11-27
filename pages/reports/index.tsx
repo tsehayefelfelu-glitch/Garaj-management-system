@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import Head from 'next/head';
+import Link from 'next/link';
 import axios from 'axios';
 
 export default function ReportsPage() {
@@ -182,6 +183,7 @@ export default function ReportsPage() {
                   <th>Payment Method</th>
                   <th>Total Amount</th>
                   <th>Status</th>
+                  <th className="text-end no-print">Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -201,6 +203,16 @@ export default function ReportsPage() {
                     <td className="fw-bold text-primary">ETB {inv.grandTotal.toLocaleString()}</td>
                     <td>
                       <span className="badge bg-success">{inv.status}</span>
+                    </td>
+                    <td className="text-end no-print">
+                      <Link
+                        href={`/invoices/${inv.id}/print`}
+                        className="btn btn-outline-primary btn-sm"
+                        title="Print Attachment Cash Invoice"
+                        target="_blank"
+                      >
+                        <i className="bi bi-printer me-1"></i> Print
+                      </Link>
                     </td>
                   </tr>
                 ))}

@@ -199,6 +199,9 @@ export default function ActiveJobCardsPage() {
                           <Link href={`/job-cards/${jc.id}`} className="btn btn-outline-primary" title={isMechanic ? 'View Assigned Tasks' : 'View / Edit'}>
                             <i className="bi bi-eye"></i> {isMechanic ? 'View Tasks' : ''}
                           </Link>
+                          <Link href={`/job-cards/${jc.id}/print`} className="btn btn-outline-dark" target="_blank" title="Print Official Job Card">
+                            <i className="bi bi-printer"></i>
+                          </Link>
                           {!isMechanic && (
                             <>
                               <Link href={`/job-cards/${jc.id}?action=close`} className="btn btn-outline-success" title="Terminate & Issue Invoice">
