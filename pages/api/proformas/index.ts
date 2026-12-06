@@ -2,22 +2,24 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import prisma from '@/lib/prisma';
 import { getUserFromRequest } from '@/lib/auth';
 import { getNextProformaNumber } from '@/lib/sequence';
+import { calculatePricingTotals } from '@/lib/pricingOptions';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method === 'GET') {
     const { status, search } = req.query;
 
     try {
+      const searchStr = typeof search === 'string' ? search.trim() : '';
       const proformas = await prisma.proforma.findMany({
         where: {
-          status: status ? String(status).toUpperCase() : undefined,
-          OR: search
+          status: status && status !== 'ALL' ? String(status).toUpperCase() : undefined,
+          OR: searchStr
             ? [
-                { proformaNumber: { contains: String(search) } },
-                { customer: { name: { contains: String(search) } } },
-                { vehicle: { plateNumber: { contains: String(search) } } },
-                { insuranceCompany: { contains: String(search) } },
-                { claimNumber: { contains: String(search) } },
+                { proformaNumber: { contains: searchStr, mode: 'insensitive' } },
+                { customer: { name: { contains: searchStr, mode: 'insensitive' } } },
+                { vehicle: { plateNumber: { contains: searchStr, mode: 'insensitive' } } },
+                { insuranceCompany: { contains: searchStr, mode: 'insensitive' } },
+                { claimNumber: { contains: searchStr, mode: 'insensitive' } },
               ]
             : undefined,
         },
@@ -25,6 +27,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           customer: true,
           vehicle: true,
           items: true,
+          jobCards: {
+            select: { id: true, cardNumber: true, status: true },
+          },
         },
         orderBy: { createdAt: 'desc' },
       });
@@ -40,67 +45,120 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const {
       customerId,
       vehicleId,
+      newCustomer,
+      newVehicle,
       insuranceCompany,
       claimNumber,
       surveyorName,
+      proformaDate,
+      deliveryDays,
+      pricingOption,
       validUntil,
       notes,
       items,
+      aggregateServicesTotal,
+      aggregatePartsTotal,
+      aggregateCombinedTotal,
+      fuelLubricants,
     } = req.body;
 
-    if (!customerId || !vehicleId) {
-      return res.status(400).json({ error: 'Customer and vehicle are required' });
-    }
-
     try {
+      let finalCustomerId = customerId && customerId !== 'NEW' ? String(customerId) : '';
+      let finalVehicleId = vehicleId && vehicleId !== 'NEW' ? String(vehicleId) : '';
+
+      // Create inline customer when "New Customer" selected
+      if (!finalCustomerId) {
+        if (!newCustomer?.name?.trim()) {
+          return res.status(400).json({ error: 'Customer Name is required' });
+        }
+        const createdCustomer = await prisma.customer.create({
+          data: {
+            customerType: newCustomer.customerType || 'INDIVIDUAL',
+            name: String(newCustomer.name).trim(),
+            phone: newCustomer.phone?.trim() || 'N/A',
+            tinNumber: newCustomer.tinNumber?.trim() || null,
+          },
+        });
+        finalCustomerId = createdCustomer.id;
+      }
+
+      // Create inline vehicle when "New Vehicle" selected or new customer added
+      if (!finalVehicleId) {
+        const plateRaw = newVehicle?.plateNumber ? String(newVehicle.plateNumber).toUpperCase().trim() : '';
+        if (!plateRaw && !newVehicle?.skipPlateNumber) {
+          return res.status(400).json({ error: 'Vehicle / Plate Number is required' });
+        }
+        const createdVehicle = await prisma.vehicle.create({
+          data: {
+            customerId: finalCustomerId,
+            plateNumber: newVehicle?.skipPlateNumber ? null : plateRaw,
+            skipPlateNumber: Boolean(newVehicle?.skipPlateNumber),
+            make: newVehicle?.make || 'Toyota',
+            model: newVehicle?.model || '',
+            chassisNumber: newVehicle?.chassisNumber || '',
+          },
+        });
+        finalVehicleId = createdVehicle.id;
+      }
+
       const proformaNumber = await getNextProformaNumber();
 
-      let labourSubtotal = 0;
-      let partsSubtotal = 0;
+      const itemsList = Array.isArray(items) ? items : [];
+      const itemsToCreate = itemsList.map((it: any) => {
+        const qty = parseInt(it.quantity, 10) || 1;
+        const unitPrice = parseFloat(it.unitPrice) || 0;
+        const totalPrice = it.totalPrice !== undefined ? parseFloat(it.totalPrice) || 0 : qty * unitPrice;
 
-      const itemsToCreate = Array.isArray(items)
-        ? items.map((it: any) => {
-            const qty = parseInt(it.quantity, 10) || 1;
-            const unitPrice = parseFloat(it.unitPrice) || 0;
-            const totalPrice = qty * unitPrice;
+        return {
+          partId: it.partId || null,
+          itemType: it.itemType || 'REPAIR',
+          description: it.description,
+          category: it.category || '',
+          unit: it.unit || 'Pcs',
+          quantity: qty,
+          unitPrice,
+          totalPrice,
+        };
+      });
 
-            if (it.itemType === 'REPLACE') {
-              partsSubtotal += totalPrice;
-            } else {
-              labourSubtotal += totalPrice;
-            }
+      const repairLines = itemsToCreate.filter((i) => i.itemType === 'REPAIR');
+      const replaceLines = itemsToCreate.filter((i) => i.itemType === 'REPLACE');
 
-            return {
-              itemType: it.itemType || 'REPAIR',
-              description: it.description,
-              category: it.category || '',
-              unit: it.unit || 'Pcs',
-              quantity: qty,
-              unitPrice,
-              totalPrice,
-            };
-          })
-        : [];
+      const totals = calculatePricingTotals({
+        pricingOption: pricingOption || 'SEPARATE',
+        services: repairLines.map((r) => ({ cost: r.totalPrice })),
+        parts: replaceLines.map((p) => ({
+          quantity: p.quantity,
+          unitPrice: p.unitPrice,
+          totalPrice: p.totalPrice,
+        })),
+        aggregateServicesTotal,
+        aggregatePartsTotal,
+        aggregateCombinedTotal,
+        fuelLubricants,
+      });
 
-      const subTotal = labourSubtotal + partsSubtotal;
-      const vatAmount = parseFloat((subTotal * 0.15).toFixed(2));
-      const grandTotal = subTotal + vatAmount;
+      const parsedDate = proformaDate ? new Date(proformaDate) : new Date();
 
       const proforma = await prisma.proforma.create({
         data: {
           proformaNumber,
-          customerId,
-          vehicleId,
+          customerId: finalCustomerId,
+          vehicleId: finalVehicleId,
           insuranceCompany: insuranceCompany || '',
           claimNumber: claimNumber || '',
           surveyorName: surveyorName || '',
           status: 'ACTIVE',
+          proformaDate: isNaN(parsedDate.getTime()) ? new Date() : parsedDate,
+          deliveryDays: parseInt(deliveryDays, 10) || 0,
+          pricingOption: pricingOption || 'SEPARATE',
           validUntil: validUntil ? new Date(validUntil) : null,
-          labourSubtotal,
-          partsSubtotal,
-          subTotal,
-          vatAmount,
-          grandTotal,
+          labourSubtotal: totals.labourSubtotal,
+          partsSubtotal: totals.partsSubtotal,
+          subTotal: totals.subTotal,
+          vatAmount: totals.vatAmount,
+          fuelLubricants: parseFloat(fuelLubricants) || 0,
+          grandTotal: totals.grandTotal,
           notes: notes || '',
           items: {
             create: itemsToCreate,
@@ -119,13 +177,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           action: 'CREATE',
           entity: 'PROFORMA',
           entityId: proforma.id,
-          details: `Created Proforma ${proforma.proformaNumber} for Claim #${proforma.claimNumber || 'N/A'}`,
+          details: `Created Proforma ${proforma.proformaNumber} for ${proforma.customer.name}`,
         },
       });
 
       return res.status(201).json(proforma);
     } catch (error: any) {
       console.error('Create proforma error:', error);
+      if (error.code === 'P2002') {
+        return res.status(400).json({ error: 'A vehicle with that Plate Number already exists.' });
+      }
       return res.status(500).json({ error: error.message });
     }
   }

@@ -84,8 +84,8 @@ export default function ProformaPrintPage() {
   const fuelLubricants: number = proforma.fuelLubricants ?? 0;
   const netTotal: number = grandTotal + fuelLubricants;
 
-  const dateStr = proforma.createdAt
-    ? new Date(proforma.createdAt).toISOString().slice(0, 10)
+  const dateStr = (proforma.proformaDate || proforma.createdAt)
+    ? new Date(proforma.proformaDate || proforma.createdAt).toISOString().slice(0, 10)
     : '';
 
   const garageName =

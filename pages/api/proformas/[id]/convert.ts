@@ -43,10 +43,31 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         status: 'PENDING',
       }));
 
-    // Map replace items to JobCardPart
-    const replaceParts = proforma.items
-      .filter((i) => i.itemType === 'REPLACE')
-      .map((i) => ({
+    const replaceItems = proforma.items.filter((i) => i.itemType === 'REPLACE');
+
+    const jobCard = await prisma.$transaction(async (tx) => {
+      // Deduct inventory stock for any linked inventory parts so PUT/DELETE stock sync stays exact
+      for (const i of replaceItems) {
+        if (i.partId) {
+          const stockItem = await tx.inventoryPart.findUnique({ where: { id: i.partId } });
+          if (stockItem) {
+            if (stockItem.quantity < i.quantity) {
+              const err: any = new Error(
+                `Insufficient stock for "${stockItem.name}". Available: ${stockItem.quantity}, Required: ${i.quantity}`
+              );
+              err.statusCode = 400;
+              throw err;
+            }
+            await tx.inventoryPart.update({
+              where: { id: i.partId },
+              data: { quantity: { decrement: i.quantity } },
+            });
+          }
+        }
+      }
+
+      const replaceParts = replaceItems.map((i) => ({
+        partId: i.partId || null,
         partName: i.description,
         category: i.category || 'Replacement Part',
         quantity: i.quantity,
@@ -54,48 +75,50 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         totalPrice: i.totalPrice,
       }));
 
-    // Create Job Card
-    const jobCard = await prisma.jobCard.create({
-      data: {
-        cardNumber,
-        proformaId: proforma.id,
-        customerId: proforma.customerId,
-        vehicleId: proforma.vehicleId,
-        mechanicId: mechanicId || null,
-        odoMeter: odoMeter ? parseInt(odoMeter, 10) : 0,
-        fuelLevel: fuelLevel || '1/2',
-        conditionNotes: `Converted from Proforma ${proforma.proformaNumber} (Claim: ${proforma.claimNumber || 'N/A'})`,
-        pricingOption: 'SEPARATE',
-        status: 'ACTIVE',
-        paymentStatus: 'UNPAID',
-        labourSubtotal: proforma.labourSubtotal,
-        partsSubtotal: proforma.partsSubtotal,
-        subTotal: proforma.subTotal,
-        vatAmount: proforma.vatAmount,
-        fuelLubricants: proforma.fuelLubricants,
-        grandTotal: proforma.grandTotal,
-        services: {
-          create: repairServices,
+      const createdCard = await tx.jobCard.create({
+        data: {
+          cardNumber,
+          proformaId: proforma.id,
+          customerId: proforma.customerId,
+          vehicleId: proforma.vehicleId,
+          mechanicId: mechanicId || null,
+          odoMeter: odoMeter ? parseInt(odoMeter, 10) : 0,
+          fuelLevel: fuelLevel || '1/2',
+          conditionNotes: `Converted from Proforma ${proforma.proformaNumber}${
+            proforma.claimNumber ? ` (Claim: ${proforma.claimNumber})` : ''
+          }`,
+          pricingOption: proforma.pricingOption || 'SEPARATE',
+          status: 'ACTIVE',
+          paymentStatus: 'UNPAID',
+          labourSubtotal: proforma.labourSubtotal,
+          partsSubtotal: proforma.partsSubtotal,
+          subTotal: proforma.subTotal,
+          vatAmount: proforma.vatAmount,
+          fuelLubricants: proforma.fuelLubricants,
+          grandTotal: proforma.grandTotal,
+          services: {
+            create: repairServices,
+          },
+          parts: {
+            create: replaceParts,
+          },
         },
-        parts: {
-          create: replaceParts,
+        include: {
+          customer: true,
+          vehicle: true,
+          services: true,
+          parts: true,
         },
-      },
-      include: {
-        customer: true,
-        vehicle: true,
-        services: true,
-        parts: true,
-      },
+      });
+
+      await tx.proforma.update({
+        where: { id: proformaId },
+        data: { status: 'CONVERTED' },
+      });
+
+      return createdCard;
     });
 
-    // Mark Proforma as CONVERTED
-    await prisma.proforma.update({
-      where: { id: proformaId },
-      data: { status: 'CONVERTED' },
-    });
-
-    // Audit log
     await prisma.auditLog.create({
       data: {
         username: user?.username || 'system',
@@ -112,6 +135,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     });
   } catch (error: any) {
     console.error('Convert proforma error:', error);
+    if (error.statusCode === 400) {
+      return res.status(400).json({ error: error.message });
+    }
     return res.status(500).json({ error: error.message });
   }
 }

@@ -109,7 +109,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen }) => {
 
         {showProforma && (
           <li className={`sidebar-item ${isActive('/proforma') ? 'active' : ''}`}>
-            <Link href="/proforma">
+            <Link href="/proforma/active">
               <i className="bi bi-file-earmark-spreadsheet"></i>
               <span>Proforma</span>
             </Link>
@@ -119,9 +119,19 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen }) => {
                   <i className="bi bi-plus-circle me-1"></i> New Proforma
                 </Link>
               </li>
-              <li className={currentPath === '/proforma' ? 'active' : ''}>
-                <Link href="/proforma">
-                  <i className="bi bi-folder2-open me-1"></i> Proformas List
+              <li className={currentPath === '/proforma/active' || currentPath === '/proforma' ? 'active' : ''}>
+                <Link href="/proforma/active">
+                  <i className="bi bi-clock-history me-1"></i> Active Proformas
+                </Link>
+              </li>
+              <li className={currentPath === '/proforma/converted' ? 'active' : ''}>
+                <Link href="/proforma/converted">
+                  <i className="bi bi-arrow-repeat me-1"></i> Converted Proformas
+                </Link>
+              </li>
+              <li className={currentPath === '/proforma/terminated' ? 'active' : ''}>
+                <Link href="/proforma/terminated">
+                  <i className="bi bi-check-circle me-1"></i> Terminated Proformas
                 </Link>
               </li>
             </ul>

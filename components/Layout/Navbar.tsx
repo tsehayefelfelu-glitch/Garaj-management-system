@@ -42,7 +42,10 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar }) => {
       ];
     }
     if (path.startsWith('/job-cards')) return [{ label: 'Job Cards', href: '/job-cards' }, { label: 'Details' }];
-    if (path.startsWith('/proforma/new')) return [{ label: 'New Proforma' }];
+    if (path === '/proforma/new') return [{ label: 'New Proforma' }];
+    if (path === '/proforma/active') return [{ label: 'Active Proformas' }];
+    if (path === '/proforma/converted') return [{ label: 'Converted Proformas' }];
+    if (path === '/proforma/terminated') return [{ label: 'Terminated Proformas' }];
     if (path.startsWith('/proforma')) return [{ label: 'Proforma Management' }];
     if (path.startsWith('/inventory')) return [{ label: 'Inventory / Store' }];
     if (path.startsWith('/customer-credits')) return [{ label: 'Customer Credits' }];

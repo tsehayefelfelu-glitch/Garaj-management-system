@@ -28,28 +28,50 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(404).json({ error: 'Job Card not found' });
     }
 
-    const { invoiceNumber, fsNumber } = await getNextInvoiceNumber();
-    const finalFsNumber = customFsNumber || fsNumber;
-
-    // Create Invoice
-    const invoice = await prisma.invoice.create({
-      data: {
-        invoiceNumber,
-        fsNumber: finalFsNumber,
-        jobCardId: jobCard.id,
-        customerId: jobCard.customerId,
-        vehicleId: jobCard.vehicleId,
-        date: new Date(),
-        labourTotal: jobCard.labourSubtotal,
-        partsTotal: jobCard.partsSubtotal,
-        subTotal: jobCard.subTotal,
-        vatAmount: jobCard.vatAmount,
-        fuelLubricants: jobCard.fuelLubricants,
-        grandTotal: jobCard.grandTotal,
-        paymentMethod,
-        status: paymentStatus,
-      },
+    const existingInvoice = await prisma.invoice.findFirst({
+      where: { jobCardId: jobCard.id },
     });
+
+    let invoice;
+    if (existingInvoice) {
+      invoice = await prisma.invoice.update({
+        where: { id: existingInvoice.id },
+        data: {
+          fsNumber: customFsNumber || existingInvoice.fsNumber,
+          date: new Date(),
+          labourTotal: jobCard.labourSubtotal,
+          partsTotal: jobCard.partsSubtotal,
+          subTotal: jobCard.subTotal,
+          vatAmount: jobCard.vatAmount,
+          fuelLubricants: jobCard.fuelLubricants,
+          grandTotal: jobCard.grandTotal,
+          paymentMethod,
+          status: paymentStatus,
+        },
+      });
+    } else {
+      const { invoiceNumber, fsNumber } = await getNextInvoiceNumber();
+      const finalFsNumber = customFsNumber || fsNumber;
+
+      invoice = await prisma.invoice.create({
+        data: {
+          invoiceNumber,
+          fsNumber: finalFsNumber,
+          jobCardId: jobCard.id,
+          customerId: jobCard.customerId,
+          vehicleId: jobCard.vehicleId,
+          date: new Date(),
+          labourTotal: jobCard.labourSubtotal,
+          partsTotal: jobCard.partsSubtotal,
+          subTotal: jobCard.subTotal,
+          vatAmount: jobCard.vatAmount,
+          fuelLubricants: jobCard.fuelLubricants,
+          grandTotal: jobCard.grandTotal,
+          paymentMethod,
+          status: paymentStatus,
+        },
+      });
+    }
 
     // Update Job Card to TERMINATED
     const updatedJobCard = await prisma.jobCard.update({

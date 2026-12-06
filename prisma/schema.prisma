@@ -120,6 +120,9 @@ model Proforma {
   claimNumber      String?
   surveyorName     String?
   status           String         @default("ACTIVE") // ACTIVE, CONVERTED, TERMINATED
+  proformaDate     DateTime       @default(now())
+  deliveryDays     Int            @default(0)
+  pricingOption    String         @default("SEPARATE") // SEPARATE, AGGREGATE_SERVICES_SEPARATE_PARTS, SEPARATE_SERVICES_AGGREGATE_PARTS, AGGREGATE_BOTH, TOTAL
   validUntil       DateTime?
   labourSubtotal   Float          @default(0.0)
   partsSubtotal    Float          @default(0.0)
@@ -141,6 +144,7 @@ model ProformaItem {
   id          String   @id @default(uuid())
   proformaId  String
   proforma    Proforma @relation(fields: [proformaId], references: [id], onDelete: Cascade)
+  partId      String?
   itemType    String   @default("REPAIR") // REPAIR (Labour) or REPLACE (Part)
   description String
   category    String?
@@ -170,9 +174,10 @@ model JobCard {
   fuelLevel      String?           // E, 1/4, 1/2, 3/4, F
   conditions     String?           // JSON array of selected condition checklist labels
   conditionNotes String?           // Checklist notes, scratch records
-  pricingOption  String            @default("SEPARATE") // SEPARATE, AGGREGATE
+  pricingOption  String            @default("SEPARATE") // SEPARATE, AGGREGATE_SERVICES_SEPARATE_PARTS, SEPARATE_SERVICES_AGGREGATE_PARTS, AGGREGATE_BOTH, TOTAL
   status         String            @default("ACTIVE") // ACTIVE, TERMINATED
   paymentStatus  String            @default("UNPAID") // PAID, UNPAID, CREDIT
+  quotationSent  Boolean           @default(false)
   entryDate      DateTime          @default(now())
   closedDate     DateTime?
   

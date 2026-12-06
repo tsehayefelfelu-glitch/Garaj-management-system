@@ -5,7 +5,7 @@ import { getNextJobCardNumber } from '@/lib/sequence';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method === 'GET') {
-    const { status, search } = req.query;
+    const { status, search, customerId, vehicleId, excludeId } = req.query;
 
     const user = getUserFromRequest(req);
     if (user?.role === 'STOREKEEPER') {
@@ -14,7 +14,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     try {
       const whereClause: any = {
-        status: status ? String(status).toUpperCase() : undefined,
+        status: status && status !== 'ALL' ? String(status).toUpperCase() : undefined,
+        customerId: customerId ? String(customerId) : undefined,
+        vehicleId: vehicleId ? String(vehicleId) : undefined,
+        id: excludeId ? { not: String(excludeId) } : undefined,
       };
 
       if (user?.role === 'MECHANIC') {

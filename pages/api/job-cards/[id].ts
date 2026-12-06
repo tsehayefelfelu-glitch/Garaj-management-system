@@ -1,6 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import prisma from '@/lib/prisma';
 import { getUserFromRequest } from '@/lib/auth';
+import { calculatePricingTotals } from '@/lib/pricingOptions';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const { id } = req.query;
@@ -45,6 +46,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const {
       status,
       paymentStatus,
+      quotationSent,
       conditionNotes,
       conditions,
       odoMeter,
@@ -53,9 +55,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       cardNumber,
       skipCardNumber,
       entryDate,
+      pricingOption,
+      aggregateServicesTotal,
+      aggregatePartsTotal,
+      aggregateCombinedTotal,
+      fuelLubricants,
       customer: customerData,
       vehicle: vehicleData,
       services,
+      parts,
     } = req.body;
 
     try {
@@ -68,120 +76,216 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         return res.status(404).json({ error: 'Job Card not found' });
       }
 
-      // 1. Update Customer if payload included
-      if (customerData && existing.customerId) {
-        await prisma.customer.update({
-          where: { id: existing.customerId },
-          data: {
-            name: customerData.name !== undefined ? String(customerData.name).trim() : undefined,
-            phone: customerData.phone !== undefined ? String(customerData.phone).trim() : undefined,
-            customerType: customerData.customerType || undefined,
-            tinNumber: customerData.tinNumber !== undefined ? (customerData.tinNumber ? String(customerData.tinNumber).trim() : null) : undefined,
-            withholds: customerData.withholds !== undefined ? Boolean(customerData.withholds) : undefined,
-            governmentVoucher:
-              customerData.governmentVoucher !== undefined ? Boolean(customerData.governmentVoucher) : undefined,
-          },
-        });
-      }
+      // Run updates & inventory reconciliation atomically
+      const updated = await prisma.$transaction(async (tx) => {
+        if (customerData && existing.customerId) {
+          await tx.customer.update({
+            where: { id: existing.customerId },
+            data: {
+              name: customerData.name !== undefined ? String(customerData.name).trim() : undefined,
+              phone: customerData.phone !== undefined ? String(customerData.phone).trim() : undefined,
+              customerType: customerData.customerType || undefined,
+              tinNumber:
+                customerData.tinNumber !== undefined
+                  ? customerData.tinNumber
+                    ? String(customerData.tinNumber).trim()
+                    : null
+                  : undefined,
+              withholds: customerData.withholds !== undefined ? Boolean(customerData.withholds) : undefined,
+              governmentVoucher:
+                customerData.governmentVoucher !== undefined
+                  ? Boolean(customerData.governmentVoucher)
+                  : undefined,
+            },
+          });
+        }
 
-      // 2. Update Vehicle if payload included
-      if (vehicleData && existing.vehicleId) {
-        const skipPlate = vehicleData.skipPlateNumber !== undefined ? Boolean(vehicleData.skipPlateNumber) : undefined;
-        const nextPlate =
-          skipPlate === true
-            ? null
-            : vehicleData.plateNumber !== undefined
-            ? String(vehicleData.plateNumber).trim()
-              ? String(vehicleData.plateNumber).toUpperCase().trim()
+        if (vehicleData && existing.vehicleId) {
+          const skipPlate =
+            vehicleData.skipPlateNumber !== undefined ? Boolean(vehicleData.skipPlateNumber) : undefined;
+          const nextPlate =
+            skipPlate === true
+              ? null
+              : vehicleData.plateNumber !== undefined
+              ? String(vehicleData.plateNumber).trim()
+                ? String(vehicleData.plateNumber).toUpperCase().trim()
+                : null
+              : undefined;
+
+          await tx.vehicle.update({
+            where: { id: existing.vehicleId },
+            data: {
+              skipPlateNumber: skipPlate,
+              plateNumber: nextPlate,
+              chassisNumber:
+                vehicleData.chassisNumber !== undefined ? String(vehicleData.chassisNumber).trim() : undefined,
+              make: vehicleData.make || undefined,
+              model: vehicleData.model !== undefined ? vehicleData.model : undefined,
+            },
+          });
+        }
+
+        // Sync services if provided
+        let currentServices: any[] = existing.services;
+        if (Array.isArray(services)) {
+          await tx.jobCardService.deleteMany({ where: { jobCardId: cardId } });
+          if (services.length > 0) {
+            await tx.jobCardService.createMany({
+              data: services.map((s: any) => ({
+                jobCardId: cardId,
+                description: s.description || s.name,
+                category: s.category || '',
+                cost: parseFloat(s.cost) || 0,
+                status: s.status || 'PENDING',
+              })),
+            });
+          }
+          currentServices = services;
+        }
+
+        // Sync parts + inventory stock reconciliation if provided
+        let currentParts: any[] = existing.parts;
+        if (Array.isArray(parts)) {
+          // 1. Restore previously deducted stock on this job card
+          for (const oldPart of existing.parts) {
+            if (oldPart.partId) {
+              await tx.inventoryPart.update({
+                where: { id: oldPart.partId },
+                data: { quantity: { increment: oldPart.quantity } },
+              });
+            }
+          }
+
+          await tx.jobCardPart.deleteMany({ where: { jobCardId: cardId } });
+
+          const partsToInsert: any[] = [];
+          for (const p of parts) {
+            const qty = parseInt(p.quantity, 10) || 1;
+            const unitPrice = parseFloat(p.unitPrice) || 0;
+            const totalPrice = p.totalPrice !== undefined ? parseFloat(p.totalPrice) || 0 : qty * unitPrice;
+
+            if (p.partId) {
+              const stockItem = await tx.inventoryPart.findUnique({ where: { id: p.partId } });
+              if (stockItem) {
+                if (stockItem.quantity < qty) {
+                  const err: any = new Error(
+                    `Insufficient stock for "${stockItem.name}". Available: ${stockItem.quantity}, Requested: ${qty}`
+                  );
+                  err.statusCode = 400;
+                  throw err;
+                }
+                await tx.inventoryPart.update({
+                  where: { id: p.partId },
+                  data: { quantity: { decrement: qty } },
+                });
+              }
+            }
+
+            partsToInsert.push({
+              jobCardId: cardId,
+              partId: p.partId || null,
+              partName: p.partName || p.name || 'Custom Part',
+              partNumber: p.partNumber || '',
+              category: p.category || '',
+              quantity: qty,
+              unitPrice,
+              totalPrice,
+            });
+          }
+
+          if (partsToInsert.length > 0) {
+            await tx.jobCardPart.createMany({ data: partsToInsert });
+          }
+          currentParts = partsToInsert;
+        }
+
+        const effectivePricingOption = pricingOption || existing.pricingOption || 'SEPARATE';
+        const effectiveFuel =
+          fuelLubricants !== undefined ? parseFloat(fuelLubricants) || 0 : existing.fuelLubricants || 0;
+
+        const shouldRecalcTotals =
+          Array.isArray(services) ||
+          Array.isArray(parts) ||
+          pricingOption !== undefined ||
+          aggregateServicesTotal !== undefined ||
+          aggregatePartsTotal !== undefined ||
+          aggregateCombinedTotal !== undefined ||
+          fuelLubricants !== undefined;
+
+        const totals = shouldRecalcTotals
+          ? calculatePricingTotals({
+              pricingOption: effectivePricingOption,
+              services: currentServices,
+              parts: currentParts,
+              aggregateServicesTotal,
+              aggregatePartsTotal,
+              aggregateCombinedTotal,
+              fuelLubricants: effectiveFuel,
+            })
+          : null;
+
+        const nextSkippedCard =
+          skipCardNumber !== undefined ? Boolean(skipCardNumber) : existing.skipCardNumber;
+        let nextCardNumber = existing.cardNumber;
+        if (skipCardNumber === true && !existing.skipCardNumber) {
+          nextCardNumber = `SKIP-${Date.now().toString().slice(-6)}`;
+        } else if (skipCardNumber !== true && cardNumber !== undefined && String(cardNumber).trim()) {
+          nextCardNumber = String(cardNumber).trim();
+        }
+
+        const normalizedConditionsJson =
+          conditions !== undefined
+            ? Array.isArray(conditions)
+              ? JSON.stringify(conditions)
+              : typeof conditions === 'string'
+              ? conditions
               : null
             : undefined;
 
-        await prisma.vehicle.update({
-          where: { id: existing.vehicleId },
+        const resolvedNotes =
+          conditionNotes !== undefined
+            ? conditionNotes
+            : Array.isArray(conditions)
+            ? `Verified (${conditions.length} items): ${conditions.join(', ')}`
+            : undefined;
+
+        const parsedEntryDate = entryDate ? new Date(entryDate) : undefined;
+
+        return tx.jobCard.update({
+          where: { id: cardId },
           data: {
-            skipPlateNumber: skipPlate,
-            plateNumber: nextPlate,
-            chassisNumber: vehicleData.chassisNumber !== undefined ? String(vehicleData.chassisNumber).trim() : undefined,
-            make: vehicleData.make || undefined,
-            model: vehicleData.model !== undefined ? vehicleData.model : undefined,
+            status: status || undefined,
+            paymentStatus: paymentStatus || undefined,
+            quotationSent: quotationSent !== undefined ? Boolean(quotationSent) : undefined,
+            pricingOption: pricingOption || undefined,
+            cardNumber: nextCardNumber,
+            skipCardNumber: nextSkippedCard,
+            entryDate: parsedEntryDate && !isNaN(parsedEntryDate.getTime()) ? parsedEntryDate : undefined,
+            conditions: normalizedConditionsJson,
+            conditionNotes: resolvedNotes,
+            odoMeter: odoMeter !== undefined ? parseInt(odoMeter, 10) || 0 : undefined,
+            fuelLevel: fuelLevel || undefined,
+            mechanicId: mechanicId !== undefined ? mechanicId || null : undefined,
+            fuelLubricants: fuelLubricants !== undefined ? effectiveFuel : undefined,
+            ...(totals
+              ? {
+                  labourSubtotal: totals.labourSubtotal,
+                  partsSubtotal: totals.partsSubtotal,
+                  subTotal: totals.subTotal,
+                  vatAmount: totals.vatAmount,
+                  grandTotal: totals.grandTotal,
+                }
+              : {}),
+          },
+          include: {
+            customer: true,
+            vehicle: true,
+            mechanic: true,
+            services: true,
+            parts: true,
+            invoices: true,
           },
         });
-      }
-
-      // 3. Replace Services & recalculate totals if services array provided
-      let nextLabourSubtotal = existing.labourSubtotal;
-      if (Array.isArray(services)) {
-        await prisma.jobCardService.deleteMany({ where: { jobCardId: cardId } });
-        if (services.length > 0) {
-          await prisma.jobCardService.createMany({
-            data: services.map((s: any) => ({
-              jobCardId: cardId,
-              description: s.description || s.name,
-              category: s.category || '',
-              cost: parseFloat(s.cost) || 0,
-              status: s.status || 'PENDING',
-            })),
-          });
-        }
-        nextLabourSubtotal = services.reduce((acc: number, s: any) => acc + (parseFloat(s.cost) || 0), 0);
-      }
-
-      const nextSubTotal = nextLabourSubtotal + existing.partsSubtotal;
-      const nextVatAmount = parseFloat((nextSubTotal * 0.15).toFixed(2));
-      const nextGrandTotal = nextSubTotal + nextVatAmount + (existing.fuelLubricants || 0);
-
-      // 4. Resolve cardNumber / conditions / entryDate
-      const nextSkippedCard = skipCardNumber !== undefined ? Boolean(skipCardNumber) : existing.skipCardNumber;
-      let nextCardNumber = existing.cardNumber;
-      if (skipCardNumber === true && !existing.skipCardNumber) {
-        nextCardNumber = `SKIP-${Date.now().toString().slice(-6)}`;
-      } else if (skipCardNumber !== true && cardNumber !== undefined && String(cardNumber).trim()) {
-        nextCardNumber = String(cardNumber).trim();
-      }
-
-      const normalizedConditionsJson =
-        conditions !== undefined
-          ? Array.isArray(conditions)
-            ? JSON.stringify(conditions)
-            : typeof conditions === 'string'
-            ? conditions
-            : null
-          : undefined;
-
-      const resolvedNotes =
-        conditionNotes !== undefined
-          ? conditionNotes
-          : Array.isArray(conditions)
-          ? `Verified (${conditions.length} items): ${conditions.join(', ')}`
-          : undefined;
-
-      const parsedEntryDate = entryDate ? new Date(entryDate) : undefined;
-
-      const updated = await prisma.jobCard.update({
-        where: { id: cardId },
-        data: {
-          status: status || undefined,
-          paymentStatus: paymentStatus || undefined,
-          cardNumber: nextCardNumber,
-          skipCardNumber: nextSkippedCard,
-          entryDate: parsedEntryDate && !isNaN(parsedEntryDate.getTime()) ? parsedEntryDate : undefined,
-          conditions: normalizedConditionsJson,
-          conditionNotes: resolvedNotes,
-          odoMeter: odoMeter !== undefined ? parseInt(odoMeter, 10) || 0 : undefined,
-          fuelLevel: fuelLevel || undefined,
-          mechanicId: mechanicId !== undefined ? mechanicId || null : undefined,
-          labourSubtotal: Array.isArray(services) ? nextLabourSubtotal : undefined,
-          subTotal: Array.isArray(services) ? nextSubTotal : undefined,
-          vatAmount: Array.isArray(services) ? nextVatAmount : undefined,
-          grandTotal: Array.isArray(services) ? nextGrandTotal : undefined,
-        },
-        include: {
-          customer: true,
-          vehicle: true,
-          mechanic: true,
-          services: true,
-          parts: true,
-        },
       });
 
       await prisma.auditLog.create({
@@ -190,12 +294,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           action: 'UPDATE',
           entity: 'JOB_CARD',
           entityId: updated.id,
-          details: `Updated Job Card ${updated.cardNumber}`,
+          details: `Updated Job Card ${updated.cardNumber} (Grand Total: ETB ${updated.grandTotal})`,
         },
       });
 
       return res.status(200).json(updated);
     } catch (error: any) {
+      if (error.statusCode === 400) {
+        return res.status(400).json({ error: error.message });
+      }
       if (error.code === 'P2002') {
         const target = Array.isArray(error.meta?.target) ? error.meta.target.join(', ') : '';
         if (target.includes('plateNumber')) {
@@ -219,7 +326,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         return res.status(404).json({ error: 'Job Card not found' });
       }
 
-      // RESTORE inventory stock for any deducted parts
       for (const p of jobCard.parts) {
         if (p.partId) {
           await prisma.inventoryPart.update({
