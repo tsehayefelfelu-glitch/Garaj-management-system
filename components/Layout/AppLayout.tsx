@@ -45,6 +45,15 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
       <div className="main-wrapper flex-grow-1">
         <Navbar onToggleSidebar={() => setSidebarOpen(!sidebarOpen)} />
         <main className="content-body">{children}</main>
+        <footer className="px-4 py-3 bg-white border-top small text-secondary d-flex justify-content-between align-items-center no-print">
+          <span>
+            <strong className="text-primary">
+              {process.env.NEXT_PUBLIC_GARAGE_NAME || 'Wise Digital Motors Engineering'}
+            </strong>{' '}
+            &copy; {new Date().getFullYear()}
+          </span>
+          <span className="text-muted">Workshop &amp; Fleet Operations</span>
+        </footer>
       </div>
     </div>
   );

@@ -3,11 +3,43 @@ const bcrypt = require('bcryptjs');
 
 const prisma = new PrismaClient();
 
+const DEFAULT_CATALOG_SERVICES = [
+  { code: 'SVC-FND-01', name: 'LHS Fender [Strip & Rebuild]', category: 'Body & Painting', basePrice: 3000, description: 'Disassembly, dent removal, alignment, preparation and repaint' },
+  { code: 'SVC-BMP-01', name: 'FR Bumper [Strip & Rebuild]', category: 'Body & Painting', basePrice: 4500, description: 'Front bumper cover strip, plastic weld and high-gloss refinish' },
+  { code: 'SVC-BMP-02', name: 'RR Bumper [Straightin & Painting]', category: 'Body & Painting', basePrice: 4500, description: 'Rear bumper straightening, surface prep and painting' },
+  { code: 'SVC-RCK-01', name: 'Rocker Panel RR LHS Light Garnish [Straightening & Painting]', category: 'Body & Painting', basePrice: 3500, description: 'Rocker panel repair and paint match' },
+  { code: 'SVC-BAT-01', name: 'Battery [Check & Change]', category: 'Electrical', basePrice: 500, description: 'Battery load testing, terminal clean and replacement' },
+  { code: 'SVC-BRK-01', name: 'Full Brake System Overhaul & Bleeding', category: 'Brake', basePrice: 2800, description: 'Inspection, shoe/pad change, cylinder check and fluid flush' },
+  { code: 'SVC-BRK-02', name: 'Brake Disc [Remove & Grind]', category: 'Brake', basePrice: 1200, description: 'Remove brake discs, lathe resurfacing and reinstall' },
+  { code: 'SVC-SUSP-01', name: 'Suspension Bushing & Arm Replacement', category: 'Suspension', basePrice: 3200, description: 'Suspension diagnosis and arm bushing press replacement' },
+  { code: 'SVC-SUSP-02', name: 'RHS & LHS Leaf Spring [Remove & Repair]', category: 'Suspension', basePrice: 3800, description: 'Remove leaf spring assembly, re-camber/repair and install' },
+  { code: 'SVC-WSH-1006', name: 'Washing and Greasing [1006]', category: 'General Service', basePrice: 800, description: 'Full body & underbody wash plus chassis greasing' },
+  { code: 'SVC-GEN-1005', name: 'Make General Service [1005]', category: 'General Service', basePrice: 2000, description: 'Periodic inspection, fluids, filters and general tune-up' },
+  { code: 'SVC-ENG-01', name: 'Minor Engine Tune-up & Oil Change', category: 'Engine', basePrice: 1500, description: 'Oil & filter change, spark inspection, throttle body clean' },
+  { code: 'SVC-STR-01', name: 'Steering damper [remove & change]', category: 'Steering', basePrice: 1400, description: 'Remove worn steering damper and install replacement' },
+  { code: 'SVC-TRN-01', name: 'Remove Transfer Box Flange & Replace Seal', category: 'Drivetrain', basePrice: 2500, description: 'Disassemble transfer box flange and replace oil seal' },
+  { code: 'SVC-STR-02', name: 'Steering Box Kit [Remove & Replace]', category: 'Steering', basePrice: 4200, description: 'Remove steering box, replace overhaul seal/bearing kit and align' },
+  { code: 'SVC-EXH-01', name: 'Exhaust Cushion [Remove & Replaced]', category: 'Exhaust', basePrice: 900, description: 'Remove damaged exhaust mount cushion and replace' },
+  { code: 'SVC-STR-03', name: 'Steering Pitman Arm [Remove & Repair by M/Shop]', category: 'Steering', basePrice: 1800, description: 'Remove pitman arm, machine shop reconditioning and refit' },
+  { code: 'SVC-AC-01', name: 'AC System Inspection & Gas Refill', category: 'AC System', basePrice: 2200, description: 'Leak check, vacuum test and refrigerant recharge' },
+];
+
+async function ensureServicesCatalog() {
+  for (const s of DEFAULT_CATALOG_SERVICES) {
+    await prisma.servicesCatalog.upsert({
+      where: { code: s.code },
+      update: {},
+      create: s,
+    });
+  }
+}
+
 async function main() {
   console.log('Checking database seed status...');
+  await ensureServicesCatalog();
   const existingUsers = await prisma.user.count();
   if (existingUsers > 0) {
-    console.log('Database already seeded. Skipping to preserve customer data.');
+    console.log('Database already seeded. Services catalog verified, skipping sample data to preserve customer records.');
     return;
   }
   console.log('Seeding Wise Digital Garage Database...');
@@ -209,19 +241,7 @@ async function main() {
     createdParts.push(cp);
   }
 
-  // 6. Services Catalog
-  const servicesData = [
-    { code: 'SVC-FND-01', name: 'LHS Fender [Strip & Rebuild]', category: 'Body & Painting', basePrice: 3000, description: 'Disassembly, dent removal, alignment, preparation and repaint' },
-    { code: 'SVC-BMP-01', name: 'FR Bumper [Strip & Rebuild]', category: 'Body & Painting', basePrice: 4500, description: 'Front bumper cover strip, plastic weld and high-gloss refinish' },
-    { code: 'SVC-RCK-01', name: 'Rocker Panel RR LHS Light Garnish [Straightening & Painting]', category: 'Body & Painting', basePrice: 3500, description: 'Rocker panel repair and paint match' },
-    { code: 'SVC-BRK-01', name: 'Full Brake System Overhaul & Bleeding', category: 'Brake', basePrice: 2800, description: 'Inspection, shoe/pad change, cylinder check and fluid flush' },
-    { code: 'SVC-ENG-01', name: 'Minor Engine Tune-up & Oil Change', category: 'Engine', basePrice: 1500, description: 'Oil & filter change, spark inspection, throttle body clean' },
-    { code: 'SVC-SUSP-01', name: 'Suspension Bushing & Arm Replacement', category: 'Suspension', basePrice: 3200, description: 'Suspension diagnosis and arm bushing press replacement' },
-  ];
-
-  for (const s of servicesData) {
-    await prisma.servicesCatalog.create({ data: s });
-  }
+  // 6. Services Catalog handled idempotently via ensureServicesCatalog() above
 
   // 7. Completed/Terminated Job Card with Invoice (Reference Photo 1 & 2: SY_1618)
   const jobCard1 = await prisma.jobCard.create({

@@ -127,6 +127,11 @@ export default function JobCardDetailPage() {
           </div>
 
           <div className="d-flex gap-2">
+            {!isMechanic && (
+              <Link href={`/job-cards/${jobCard.id}/edit`} className="btn btn-outline-warning btn-sm" title="Edit Card Info">
+                <i className="bi bi-pencil-square me-1"></i> Edit Card
+              </Link>
+            )}
             <Link href={`/job-cards/${jobCard.id}/print`} className="btn btn-outline-dark btn-sm" target="_blank" title="Print Official Job Card">
               <i className="bi bi-printer me-1"></i> Print Job Card
             </Link>
@@ -161,9 +166,13 @@ export default function JobCardDetailPage() {
               </div>
               <div className="card-body">
                 <p className="mb-1"><strong>Name:</strong> {jobCard.customer?.name}</p>
+                <p className="mb-1"><strong>Type:</strong> {jobCard.customer?.customerType === 'COMPANY' ? 'Company' : 'Individual'}</p>
                 <p className="mb-1"><strong>Phone:</strong> {jobCard.customer?.phone}</p>
                 <p className="mb-1"><strong>TIN Number:</strong> {jobCard.customer?.tinNumber || 'N/A'}</p>
-                <p className="mb-0"><strong>Address:</strong> {jobCard.customer?.address || 'N/A'}</p>
+                <p className="mb-0">
+                  <strong>Withholds:</strong> {jobCard.customer?.withholds ? 'Yes' : 'No'} &nbsp;|&nbsp;{' '}
+                  <strong>Gov. Voucher:</strong> {jobCard.customer?.governmentVoucher ? 'Yes' : 'No'}
+                </p>
               </div>
             </div>
           </div>
@@ -174,10 +183,10 @@ export default function JobCardDetailPage() {
                 <i className="bi bi-car-front me-2 text-primary"></i> Vehicle & Intake Specs
               </div>
               <div className="card-body">
-                <p className="mb-1"><strong>Plate Number:</strong> <span className="badge bg-light text-dark border">{jobCard.vehicle?.plateNumber}</span></p>
+                <p className="mb-1"><strong>Plate Number:</strong> <span className="badge bg-light text-dark border">{jobCard.vehicle?.plateNumber || 'Skipped'}</span></p>
                 <p className="mb-1"><strong>Make & Model:</strong> {jobCard.vehicle?.make} {jobCard.vehicle?.model}</p>
                 <p className="mb-1"><strong>Chassis No:</strong> {jobCard.vehicle?.chassisNumber || 'N/A'}</p>
-                <p className="mb-0"><strong>Odometer / Fuel:</strong> {jobCard.odoMeter} KM | {jobCard.fuelLevel}</p>
+                <p className="mb-0"><strong>Odometer / Fuel:</strong> {jobCard.odoMeter} KM | {jobCard.fuelLevel || 'N/A'}</p>
               </div>
             </div>
           </div>

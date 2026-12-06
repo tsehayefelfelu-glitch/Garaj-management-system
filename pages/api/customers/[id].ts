@@ -21,7 +21,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   if (req.method === 'PUT') {
-    const { customerType, name, phone, tinNumber, vatNumber, address } = req.body;
+    const { customerType, name, phone, tinNumber, vatNumber, withholds, governmentVoucher, address } = req.body;
     try {
       const updated = await prisma.customer.update({
         where: { id: customerId },
@@ -29,8 +29,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           customerType: customerType || undefined,
           name: name ? String(name).trim() : undefined,
           phone: phone ? String(phone).trim() : undefined,
-          tinNumber: tinNumber !== undefined ? tinNumber : undefined,
-          vatNumber: vatNumber !== undefined ? vatNumber : undefined,
+          tinNumber: tinNumber !== undefined ? tinNumber || null : undefined,
+          vatNumber: vatNumber !== undefined ? vatNumber || null : undefined,
+          withholds: withholds !== undefined ? Boolean(withholds) : undefined,
+          governmentVoucher: governmentVoucher !== undefined ? Boolean(governmentVoucher) : undefined,
           address: address !== undefined ? address : undefined,
         },
       });

@@ -42,18 +42,138 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   if (req.method === 'PUT') {
     const user = getUserFromRequest(req);
-    const { status, paymentStatus, conditionNotes, odoMeter, fuelLevel, mechanicId } = req.body;
+    const {
+      status,
+      paymentStatus,
+      conditionNotes,
+      conditions,
+      odoMeter,
+      fuelLevel,
+      mechanicId,
+      cardNumber,
+      skipCardNumber,
+      entryDate,
+      customer: customerData,
+      vehicle: vehicleData,
+      services,
+    } = req.body;
 
     try {
+      const existing = await prisma.jobCard.findUnique({
+        where: { id: cardId },
+        include: { parts: true, services: true },
+      });
+
+      if (!existing) {
+        return res.status(404).json({ error: 'Job Card not found' });
+      }
+
+      // 1. Update Customer if payload included
+      if (customerData && existing.customerId) {
+        await prisma.customer.update({
+          where: { id: existing.customerId },
+          data: {
+            name: customerData.name !== undefined ? String(customerData.name).trim() : undefined,
+            phone: customerData.phone !== undefined ? String(customerData.phone).trim() : undefined,
+            customerType: customerData.customerType || undefined,
+            tinNumber: customerData.tinNumber !== undefined ? (customerData.tinNumber ? String(customerData.tinNumber).trim() : null) : undefined,
+            withholds: customerData.withholds !== undefined ? Boolean(customerData.withholds) : undefined,
+            governmentVoucher:
+              customerData.governmentVoucher !== undefined ? Boolean(customerData.governmentVoucher) : undefined,
+          },
+        });
+      }
+
+      // 2. Update Vehicle if payload included
+      if (vehicleData && existing.vehicleId) {
+        const skipPlate = vehicleData.skipPlateNumber !== undefined ? Boolean(vehicleData.skipPlateNumber) : undefined;
+        const nextPlate =
+          skipPlate === true
+            ? null
+            : vehicleData.plateNumber !== undefined
+            ? String(vehicleData.plateNumber).trim()
+              ? String(vehicleData.plateNumber).toUpperCase().trim()
+              : null
+            : undefined;
+
+        await prisma.vehicle.update({
+          where: { id: existing.vehicleId },
+          data: {
+            skipPlateNumber: skipPlate,
+            plateNumber: nextPlate,
+            chassisNumber: vehicleData.chassisNumber !== undefined ? String(vehicleData.chassisNumber).trim() : undefined,
+            make: vehicleData.make || undefined,
+            model: vehicleData.model !== undefined ? vehicleData.model : undefined,
+          },
+        });
+      }
+
+      // 3. Replace Services & recalculate totals if services array provided
+      let nextLabourSubtotal = existing.labourSubtotal;
+      if (Array.isArray(services)) {
+        await prisma.jobCardService.deleteMany({ where: { jobCardId: cardId } });
+        if (services.length > 0) {
+          await prisma.jobCardService.createMany({
+            data: services.map((s: any) => ({
+              jobCardId: cardId,
+              description: s.description || s.name,
+              category: s.category || '',
+              cost: parseFloat(s.cost) || 0,
+              status: s.status || 'PENDING',
+            })),
+          });
+        }
+        nextLabourSubtotal = services.reduce((acc: number, s: any) => acc + (parseFloat(s.cost) || 0), 0);
+      }
+
+      const nextSubTotal = nextLabourSubtotal + existing.partsSubtotal;
+      const nextVatAmount = parseFloat((nextSubTotal * 0.15).toFixed(2));
+      const nextGrandTotal = nextSubTotal + nextVatAmount + (existing.fuelLubricants || 0);
+
+      // 4. Resolve cardNumber / conditions / entryDate
+      const nextSkippedCard = skipCardNumber !== undefined ? Boolean(skipCardNumber) : existing.skipCardNumber;
+      let nextCardNumber = existing.cardNumber;
+      if (skipCardNumber === true && !existing.skipCardNumber) {
+        nextCardNumber = `SKIP-${Date.now().toString().slice(-6)}`;
+      } else if (skipCardNumber !== true && cardNumber !== undefined && String(cardNumber).trim()) {
+        nextCardNumber = String(cardNumber).trim();
+      }
+
+      const normalizedConditionsJson =
+        conditions !== undefined
+          ? Array.isArray(conditions)
+            ? JSON.stringify(conditions)
+            : typeof conditions === 'string'
+            ? conditions
+            : null
+          : undefined;
+
+      const resolvedNotes =
+        conditionNotes !== undefined
+          ? conditionNotes
+          : Array.isArray(conditions)
+          ? `Verified (${conditions.length} items): ${conditions.join(', ')}`
+          : undefined;
+
+      const parsedEntryDate = entryDate ? new Date(entryDate) : undefined;
+
       const updated = await prisma.jobCard.update({
         where: { id: cardId },
         data: {
           status: status || undefined,
           paymentStatus: paymentStatus || undefined,
-          conditionNotes: conditionNotes !== undefined ? conditionNotes : undefined,
-          odoMeter: odoMeter ? parseInt(odoMeter, 10) : undefined,
+          cardNumber: nextCardNumber,
+          skipCardNumber: nextSkippedCard,
+          entryDate: parsedEntryDate && !isNaN(parsedEntryDate.getTime()) ? parsedEntryDate : undefined,
+          conditions: normalizedConditionsJson,
+          conditionNotes: resolvedNotes,
+          odoMeter: odoMeter !== undefined ? parseInt(odoMeter, 10) || 0 : undefined,
           fuelLevel: fuelLevel || undefined,
-          mechanicId: mechanicId || undefined,
+          mechanicId: mechanicId !== undefined ? mechanicId || null : undefined,
+          labourSubtotal: Array.isArray(services) ? nextLabourSubtotal : undefined,
+          subTotal: Array.isArray(services) ? nextSubTotal : undefined,
+          vatAmount: Array.isArray(services) ? nextVatAmount : undefined,
+          grandTotal: Array.isArray(services) ? nextGrandTotal : undefined,
         },
         include: {
           customer: true,
@@ -76,6 +196,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
       return res.status(200).json(updated);
     } catch (error: any) {
+      if (error.code === 'P2002') {
+        const target = Array.isArray(error.meta?.target) ? error.meta.target.join(', ') : '';
+        if (target.includes('plateNumber')) {
+          return res.status(400).json({ error: 'A vehicle with that Plate Number already exists.' });
+        }
+        return res.status(400).json({ error: 'A Job Card with that Card Number already exists.' });
+      }
       return res.status(500).json({ error: error.message });
     }
   }
@@ -102,7 +229,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         }
       }
 
-      // Delete child services, parts, and invoices
       await prisma.jobCardService.deleteMany({ where: { jobCardId: cardId } });
       await prisma.jobCardPart.deleteMany({ where: { jobCardId: cardId } });
       await prisma.invoice.deleteMany({ where: { jobCardId: cardId } });

@@ -26,10 +26,10 @@ export default function TerminatedJobCardsPage() {
   const filteredCards = jobCards.filter((jc) => {
     const s = searchTerm.toLowerCase();
     return (
-      jc.cardNumber.toLowerCase().includes(s) ||
-      jc.customer?.name.toLowerCase().includes(s) ||
-      jc.vehicle?.plateNumber.toLowerCase().includes(s) ||
-      jc.paymentStatus.toLowerCase().includes(s)
+      (jc.cardNumber || '').toLowerCase().includes(s) ||
+      (jc.customer?.name || '').toLowerCase().includes(s) ||
+      (jc.vehicle?.plateNumber || '').toLowerCase().includes(s) ||
+      (jc.paymentStatus || '').toLowerCase().includes(s)
     );
   });
 
@@ -138,10 +138,14 @@ export default function TerminatedJobCardsPage() {
                     return (
                       <tr key={jc.id}>
                         <td>{idx + 1}</td>
-                        <td className="fw-bold text-dark">{jc.cardNumber}</td>
+                        <td className="fw-bold text-dark">
+                          {jc.skipCardNumber ? 'Skipped' : jc.cardNumber}
+                        </td>
                         <td className="fw-semibold">{jc.customer?.name}</td>
                         <td>
-                          <span className="badge bg-light text-dark border me-1">{jc.vehicle?.plateNumber}</span>
+                          <span className="badge bg-light text-dark border me-1">
+                            {jc.vehicle?.plateNumber || 'Skipped'}
+                          </span>
                         </td>
                         <td>{new Date(jc.entryDate).toLocaleDateString()}</td>
                         <td>

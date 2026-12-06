@@ -21,12 +21,21 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   if (req.method === 'PUT') {
-    const { plateNumber, make, model, chassisNumber, year, color } = req.body;
+    const { plateNumber, skipPlateNumber, make, model, chassisNumber, year, color } = req.body;
     try {
+      const skipped = skipPlateNumber !== undefined ? Boolean(skipPlateNumber) : undefined;
+      const nextPlate =
+        skipped === true
+          ? null
+          : plateNumber !== undefined
+          ? (String(plateNumber).trim() ? String(plateNumber).toUpperCase().trim() : null)
+          : undefined;
+
       const updated = await prisma.vehicle.update({
         where: { id: vehicleId },
         data: {
-          plateNumber: plateNumber ? String(plateNumber).toUpperCase().trim() : undefined,
+          plateNumber: nextPlate,
+          skipPlateNumber: skipped,
           make: make || undefined,
           model: model !== undefined ? model : undefined,
           chassisNumber: chassisNumber !== undefined ? chassisNumber : undefined,
@@ -41,12 +50,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           action: 'UPDATE',
           entity: 'VEHICLE',
           entityId: vehicleId,
-          details: `Updated vehicle ${updated.plateNumber}`,
+          details: `Updated vehicle ${updated.plateNumber || 'No Plate'}`,
         },
       });
 
       return res.status(200).json(updated);
     } catch (error: any) {
+      if (error.code === 'P2002') {
+        return res.status(400).json({ error: 'A vehicle with that plate number already exists.' });
+      }
       return res.status(500).json({ error: error.message });
     }
   }
@@ -71,7 +83,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           action: 'DELETE',
           entity: 'VEHICLE',
           entityId: vehicleId,
-          details: `Deleted vehicle ${vehicle.plateNumber}`,
+          details: `Deleted vehicle ${vehicle.plateNumber || 'No Plate'}`,
         },
       });
 

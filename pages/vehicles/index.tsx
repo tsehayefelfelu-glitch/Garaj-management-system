@@ -75,7 +75,7 @@ export default function VehiclesPage() {
   const filteredVehicles = vehicles.filter((v) => {
     const s = searchTerm.toLowerCase();
     return (
-      v.plateNumber.toLowerCase().includes(s) ||
+      (v.plateNumber || '').toLowerCase().includes(s) ||
       (v.make || '').toLowerCase().includes(s) ||
       (v.model || '').toLowerCase().includes(s) ||
       (v.chassisNumber || '').toLowerCase().includes(s) ||
@@ -150,7 +150,7 @@ export default function VehiclesPage() {
                     <tr key={v.id}>
                       <td>{idx + 1}</td>
                       <td>
-                        <span className="badge bg-light text-dark border fs-6">{v.plateNumber}</span>
+                        <span className="badge bg-light text-dark border fs-6">{v.plateNumber || 'Skipped'}</span>
                       </td>
                       <td className="fw-semibold">{v.make}</td>
                       <td>{v.model || '-'}</td>
@@ -179,7 +179,7 @@ export default function VehiclesPage() {
                           <button
                             type="button"
                             className="btn btn-outline-danger"
-                            onClick={() => handleDeleteVehicle(v.id, v.plateNumber)}
+                            onClick={() => handleDeleteVehicle(v.id, v.plateNumber || 'Skipped Plate')}
                             title="Delete Vehicle"
                           >
                             <i className="bi bi-trash"></i>
@@ -202,7 +202,7 @@ export default function VehiclesPage() {
             <div className="modal-content border-0 shadow">
               <div className="modal-header bg-secondary text-white py-3">
                 <h5 className="modal-title fw-bold">
-                  <i className="bi bi-pencil-square me-2"></i> Edit Vehicle: {editingVehicle.plateNumber}
+                  <i className="bi bi-pencil-square me-2"></i> Edit Vehicle: {editingVehicle.plateNumber || 'Skipped Plate'}
                 </h5>
                 <button type="button" className="btn-close btn-close-white" onClick={() => setEditingVehicle(null)}></button>
               </div>
@@ -210,13 +210,12 @@ export default function VehiclesPage() {
               <form onSubmit={handleUpdateVehicle}>
                 <div className="modal-body p-4">
                   <div className="mb-3">
-                    <label className="form-label small fw-semibold">Plate Number *</label>
+                    <label className="form-label small fw-semibold">Plate Number</label>
                     <input
                       type="text"
                       className="form-control form-control-sm text-uppercase"
-                      value={editingVehicle.plateNumber}
+                      value={editingVehicle.plateNumber || ''}
                       onChange={(e) => setEditingVehicle({ ...editingVehicle, plateNumber: e.target.value })}
-                      required
                     />
                   </div>
 
