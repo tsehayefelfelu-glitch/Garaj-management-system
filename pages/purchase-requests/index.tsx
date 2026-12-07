@@ -23,6 +23,7 @@ interface PurchaseRequest {
   supplierName?: string | null;
   priority: string;
   status: string;
+  receivedTo?: string | null;
   requestDate: string;
   totalEstimatedAmount: number;
   notes?: string | null;
@@ -67,6 +68,8 @@ export default function PurchaseRequestsPage() {
   const [requestDate, setRequestDate] = useState(new Date().toISOString().slice(0, 10));
   const [notes, setNotes] = useState('');
   const [receiving, setReceiving] = useState<PurchaseRequest | null>(null);
+  const [receiveItems, setReceiveItems] = useState<RequestItem[]>([]);
+  const [submittingReceive, setSubmittingReceive] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const fetchRequests = async () => {
@@ -118,6 +121,11 @@ export default function PurchaseRequestsPage() {
     [items]
   );
 
+  const receiveTotal = useMemo(
+    () => receiveItems.reduce((sum, item) => sum + item.requestedQty * item.estimatedUnitPrice, 0),
+    [receiveItems]
+  );
+
   const resetEditor = () => {
     setShowEditor(false);
     setEditing(null);
@@ -143,8 +151,17 @@ export default function PurchaseRequestsPage() {
     setShowEditor(true);
   };
 
+  const openReceiveModal = (request: PurchaseRequest) => {
+    setReceiving(request);
+    setReceiveItems(request.items.map((item) => ({ ...item })));
+  };
+
   const updateItem = (index: number, patch: Partial<RequestItem>) => {
     setItems((current) => current.map((item, i) => (i === index ? { ...item, ...patch } : item)));
+  };
+
+  const updateReceiveItem = (index: number, patch: Partial<RequestItem>) => {
+    setReceiveItems((current) => current.map((item, i) => (i === index ? { ...item, ...patch } : item)));
   };
 
   const addCatalogItem = (catalogKey: string) => {
@@ -159,7 +176,7 @@ export default function PurchaseRequestsPage() {
         category: part.category,
         unit: part.unit,
         currentStock: part.quantity,
-        estimatedUnitPrice: part.buyingPrice,
+        estimatedUnitPrice: 0,
       },
     ]);
   };
@@ -181,7 +198,7 @@ export default function PurchaseRequestsPage() {
         unit: part.unit,
         currentStock,
         requestedQty: Math.max(1, Math.max(...partsForCode.map((row) => row.lowStockAlert)) - currentStock),
-        estimatedUnitPrice: part.buyingPrice,
+        estimatedUnitPrice: 0,
         remarks: 'Auto-loaded: low stock',
       };
     });
@@ -206,7 +223,9 @@ export default function PurchaseRequestsPage() {
         priority,
         requestDate,
         notes,
-        items: items.map(({ id, ...item }) => item),
+        items: editing
+          ? items
+          : items.map(({ id: _id, ...item }) => ({ ...item, estimatedUnitPrice: 0 })),
       };
       if (editing) {
         await axios.put(`/api/purchase-requests/${editing.id}`, payload);
@@ -224,18 +243,31 @@ export default function PurchaseRequestsPage() {
     }
   };
 
-  const setRequestStatus = async (request: PurchaseRequest, status: string, receiveTo?: string) => {
+  const setRequestStatus = async (
+    request: PurchaseRequest,
+    status: string,
+    receiveTo?: string,
+    itemsWithPrices?: RequestItem[]
+  ) => {
+    if (receiveTo) setSubmittingReceive(true);
     try {
-      await axios.put(`/api/purchase-requests/${request.id}`, { status, receiveTo });
+      await axios.put(`/api/purchase-requests/${request.id}`, {
+        status,
+        receiveTo,
+        ...(itemsWithPrices ? { items: itemsWithPrices } : {}),
+      });
       toast.success(
         receiveTo
           ? `${request.requestNumber} received into ${receiveTo === 'WAREHOUSE' ? 'Backup Warehouse' : 'Front Inventory'}`
           : `${request.requestNumber} ${status.toLowerCase()}`
       );
       setReceiving(null);
+      setReceiveItems([]);
       await fetchRequests();
     } catch (error: any) {
       toast.error(error.response?.data?.error || 'Failed to update purchase request');
+    } finally {
+      if (receiveTo) setSubmittingReceive(false);
     }
   };
 
@@ -258,6 +290,7 @@ export default function PurchaseRequestsPage() {
   };
 
   const statuses = ['ALL', 'PENDING', 'APPROVED', 'PURCHASED'];
+  const isPurchasedEdit = editing?.status === 'PURCHASED';
 
   return (
     <>
@@ -266,7 +299,7 @@ export default function PurchaseRequestsPage() {
         <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
           <div>
             <h4 className="fw-bold mb-1">Purchase Requests</h4>
-            <p className="text-muted small mb-0">Prepare purchase lists and receive approved stock into either store.</p>
+            <p className="text-muted small mb-0">Prepare purchase lists without prices, print to buy, and enter actual unit prices after items arrive.</p>
           </div>
           <button className="btn btn-primary btn-sm" onClick={openNew}>
             <i className="bi bi-plus-circle me-1"></i> New Purchase Request
@@ -301,7 +334,7 @@ export default function PurchaseRequestsPage() {
               <thead className="table-light">
                 <tr>
                   <th>Request #</th><th>Date</th><th>Requested By</th><th>Supplier</th><th>Priority</th>
-                  <th>Items</th><th className="text-end">Estimated Total</th><th>Status</th><th className="text-end">Actions</th>
+                  <th>Items</th><th className="text-end">Total Cost</th><th>Status</th><th className="text-end">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -317,18 +350,35 @@ export default function PurchaseRequestsPage() {
                     <td>{request.supplierName || '-'}</td>
                     <td><span className={`badge ${request.priority === 'URGENT' ? 'bg-danger' : 'bg-secondary'}`}>{request.priority}</span></td>
                     <td>{request.items.length}</td>
-                    <td className="text-end">ETB {request.totalEstimatedAmount.toLocaleString()}</td>
-                    <td><span className={`badge ${request.status === 'PURCHASED' ? 'bg-success' : request.status === 'APPROVED' ? 'bg-primary' : request.status === 'CANCELLED' ? 'bg-secondary' : 'bg-warning text-dark'}`}>{request.status}</span></td>
+                    <td className="text-end">
+                      {request.totalEstimatedAmount > 0 ? (
+                        `ETB ${request.totalEstimatedAmount.toLocaleString()}`
+                      ) : (
+                        <span className="text-muted">—</span>
+                      )}
+                    </td>
+                    <td>
+                      <span className={`badge ${request.status === 'PURCHASED' ? 'bg-success' : request.status === 'APPROVED' ? 'bg-primary' : request.status === 'CANCELLED' ? 'bg-secondary' : 'bg-warning text-dark'}`}>{request.status}</span>
+                      {request.status === 'PURCHASED' && request.receivedTo && (
+                        <span className="badge bg-light text-dark border ms-1">
+                          {request.receivedTo === 'WAREHOUSE' ? 'Warehouse' : 'Front'}
+                        </span>
+                      )}
+                    </td>
                     <td className="text-end">
                       <div className="btn-group btn-group-sm">
-                        <Link className="btn btn-outline-secondary" href={`/purchase-requests/${request.id}/print`} title="Print sheet"><i className="bi bi-printer"></i></Link>
-                        {request.status !== 'PURCHASED' && request.status !== 'CANCELLED' && (
-                          <>
-                            <button className="btn btn-outline-secondary" onClick={() => openEdit(request)} title="Edit"><i className="bi bi-pencil"></i></button>
-                            {request.status === 'PENDING' && <button className="btn btn-outline-primary" onClick={() => void setRequestStatus(request, 'APPROVED')} title="Approve"><i className="bi bi-check2"></i></button>}
-                            {request.status === 'APPROVED' && <button className="btn btn-outline-success" onClick={() => setReceiving(request)} title="Mark purchased and receive"><i className="bi bi-box-arrow-in-down"></i></button>}
-                          </>
+                        <Link className="btn btn-outline-secondary" href={`/purchase-requests/${request.id}/print`} title="Print buying slip"><i className="bi bi-printer"></i></Link>
+                        {request.status !== 'CANCELLED' && (
+                          <button
+                            className="btn btn-outline-secondary"
+                            onClick={() => openEdit(request)}
+                            title={request.status === 'PURCHASED' ? 'Edit Prices / Details' : 'Edit'}
+                          >
+                            <i className="bi bi-pencil"></i>
+                          </button>
                         )}
+                        {request.status === 'PENDING' && <button className="btn btn-outline-primary" onClick={() => void setRequestStatus(request, 'APPROVED')} title="Approve"><i className="bi bi-check2"></i></button>}
+                        {request.status === 'APPROVED' && <button className="btn btn-outline-success" onClick={() => openReceiveModal(request)} title="Receive stock & enter prices"><i className="bi bi-box-arrow-in-down"></i></button>}
                         <button className="btn btn-outline-danger" onClick={() => void deleteRequest(request)} title="Delete"><i className="bi bi-trash"></i></button>
                       </div>
                     </td>
@@ -350,41 +400,92 @@ export default function PurchaseRequestsPage() {
                   <button type="button" className="btn-close" onClick={resetEditor} aria-label="Close"></button>
                 </div>
                 <div className="modal-body">
+                  {isPurchasedEdit && (
+                    <div className="alert alert-info py-2 small mb-3">
+                      <i className="bi bi-info-circle me-1"></i>
+                      Stock has already been received for this request. Enter or update the <strong>Actual Unit Price</strong> for each item below — quantities and part lines are locked.
+                    </div>
+                  )}
                   <div className="row g-3 mb-4">
                     <div className="col-md-4"><label className="form-label">Request Date</label><input type="date" className="form-control" value={requestDate} onChange={(e) => setRequestDate(e.target.value)} required /></div>
                     <div className="col-md-4"><label className="form-label">Supplier / Vendor</label><input className="form-control" value={supplierName} onChange={(e) => setSupplierName(e.target.value)} /></div>
                     <div className="col-md-4"><label className="form-label">Priority</label><select className="form-select" value={priority} onChange={(e) => setPriority(e.target.value)}><option value="NORMAL">Normal</option><option value="URGENT">Urgent</option></select></div>
                   </div>
-                  <div className="d-flex flex-wrap gap-2 align-items-center mb-3">
-                    <select className="form-select form-select-sm" style={{ maxWidth: 360 }} defaultValue="" onChange={(e) => { addCatalogItem(e.target.value); e.currentTarget.value = ''; }}>
-                      <option value="">Add an existing inventory / warehouse item...</option>
-                      {catalog.map((part) => <option key={part.key} value={part.key}>[{part.source}] {part.partNumber} — {part.name} (stock: {part.quantity})</option>)}
-                    </select>
-                    <button type="button" className="btn btn-sm btn-outline-warning" onClick={loadLowStock}><i className="bi bi-lightning me-1"></i>Auto-Load Low Stock Items</button>
-                    <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => setItems((current) => [...current, blankItem()])}>Add Manual Part</button>
-                  </div>
+                  {!isPurchasedEdit && (
+                    <div className="d-flex flex-wrap gap-2 align-items-center mb-3">
+                      <select className="form-select form-select-sm" style={{ maxWidth: 360 }} defaultValue="" onChange={(e) => { addCatalogItem(e.target.value); e.currentTarget.value = ''; }}>
+                        <option value="">Add an existing inventory / warehouse item...</option>
+                        {catalog.map((part) => <option key={part.key} value={part.key}>[{part.source}] {part.partNumber} — {part.name} (stock: {part.quantity})</option>)}
+                      </select>
+                      <button type="button" className="btn btn-sm btn-outline-warning" onClick={loadLowStock}><i className="bi bi-lightning me-1"></i>Auto-Load Low Stock Items</button>
+                      <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => setItems((current) => [...current, blankItem()])}>Add Manual Part</button>
+                    </div>
+                  )}
                   <div className="table-responsive">
                     <table className="table table-sm align-middle">
-                      <thead><tr><th>Part Number</th><th>Part Name *</th><th>Category</th><th>Unit</th><th>Current Stock</th><th>Qty to Buy</th><th>Est. Unit Price</th><th>Remarks</th><th></th></tr></thead>
+                      <thead>
+                        <tr>
+                          <th>Part Number</th>
+                          <th>Part Name *</th>
+                          <th>Category</th>
+                          <th>Unit</th>
+                          <th>Current Stock</th>
+                          <th>Qty to Buy</th>
+                          {editing && <th className="text-end">Actual Unit Price (ETB)</th>}
+                          {editing && <th className="text-end">Line Total</th>}
+                          <th>Remarks</th>
+                          {!isPurchasedEdit && <th></th>}
+                        </tr>
+                      </thead>
                       <tbody>
                         {items.map((item, index) => (
-                          <tr key={index}>
-                            <td><input className="form-control form-control-sm" value={item.partNumber} onChange={(e) => updateItem(index, { partNumber: e.target.value })} /></td>
-                            <td><input className="form-control form-control-sm" value={item.partName} onChange={(e) => updateItem(index, { partName: e.target.value })} required /></td>
-                            <td><input className="form-control form-control-sm" value={item.category} onChange={(e) => updateItem(index, { category: e.target.value })} /></td>
-                            <td><select className="form-select form-select-sm" value={item.unit} onChange={(e) => updateItem(index, { unit: e.target.value })}><option>Pcs</option><option>Lit</option><option>Set</option><option>Kg</option></select></td>
-                            <td><input type="number" min="0" className="form-control form-control-sm" value={item.currentStock} onChange={(e) => updateItem(index, { currentStock: Number(e.target.value) })} /></td>
-                            <td><input type="number" min="1" className="form-control form-control-sm" value={item.requestedQty} onChange={(e) => updateItem(index, { requestedQty: Number(e.target.value) })} required /></td>
-                            <td><input type="number" min="0" step="0.01" className="form-control form-control-sm" value={item.estimatedUnitPrice} onChange={(e) => updateItem(index, { estimatedUnitPrice: Number(e.target.value) })} /></td>
+                          <tr key={item.id || index}>
+                            <td><input className="form-control form-control-sm" value={item.partNumber} disabled={isPurchasedEdit} onChange={(e) => updateItem(index, { partNumber: e.target.value })} /></td>
+                            <td><input className="form-control form-control-sm" value={item.partName} disabled={isPurchasedEdit} onChange={(e) => updateItem(index, { partName: e.target.value })} required /></td>
+                            <td><input className="form-control form-control-sm" value={item.category} disabled={isPurchasedEdit} onChange={(e) => updateItem(index, { category: e.target.value })} /></td>
+                            <td><select className="form-select form-select-sm" value={item.unit} disabled={isPurchasedEdit} onChange={(e) => updateItem(index, { unit: e.target.value })}><option>Pcs</option><option>Lit</option><option>Set</option><option>Kg</option></select></td>
+                            <td><input type="number" min="0" className="form-control form-control-sm" value={item.currentStock} disabled={isPurchasedEdit} onChange={(e) => updateItem(index, { currentStock: Number(e.target.value) })} /></td>
+                            <td><input type="number" min="1" className="form-control form-control-sm" value={item.requestedQty} disabled={isPurchasedEdit} onChange={(e) => updateItem(index, { requestedQty: Number(e.target.value) })} required /></td>
+                            {editing && (
+                              <>
+                                <td style={{ minWidth: 130 }}>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    step="0.01"
+                                    placeholder="0.00"
+                                    className="form-control form-control-sm text-end"
+                                    value={item.estimatedUnitPrice || ''}
+                                    onChange={(e) =>
+                                      updateItem(index, {
+                                        estimatedUnitPrice: e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)),
+                                      })
+                                    }
+                                  />
+                                </td>
+                                <td className="text-end text-nowrap fw-medium">
+                                  ETB {(item.requestedQty * item.estimatedUnitPrice).toLocaleString()}
+                                </td>
+                              </>
+                            )}
                             <td><input className="form-control form-control-sm" value={item.remarks} onChange={(e) => updateItem(index, { remarks: e.target.value })} /></td>
-                            <td><button type="button" className="btn btn-sm btn-outline-danger" onClick={() => setItems((current) => current.filter((_, i) => i !== index))} aria-label="Remove item"><i className="bi bi-x-lg"></i></button></td>
+                            {!isPurchasedEdit && (
+                              <td><button type="button" className="btn btn-sm btn-outline-danger" onClick={() => setItems((current) => current.filter((_, i) => i !== index))} aria-label="Remove item"><i className="bi bi-x-lg"></i></button></td>
+                            )}
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
                   <div className="mb-3"><label className="form-label">Notes</label><textarea className="form-control" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
-                  <div className="text-end fw-bold">Total Estimated Amount: ETB {total.toLocaleString()}</div>
+                  {editing ? (
+                    <div className="text-end fw-bold">Total Purchase Cost: ETB {total.toLocaleString()}</div>
+                  ) : (
+                    <div className="text-muted small">
+                      <i className="bi bi-info-circle me-1"></i>
+                      Prices are not entered during initial request. Print the sheet to buy, then enter actual unit prices after items arrive via <strong>Edit</strong> or <strong>Receive</strong>.
+                    </div>
+                  )}
                 </div>
                 <div className="modal-footer"><button type="button" className="btn btn-secondary btn-sm" onClick={resetEditor}>Cancel</button><button type="submit" className="btn btn-primary btn-sm" disabled={saving}>{saving ? 'Saving...' : 'Save Request'}</button></div>
               </form>
@@ -395,16 +496,82 @@ export default function PurchaseRequestsPage() {
 
       {receiving && (
         <div className="modal show d-block" tabIndex={-1} style={{ backgroundColor: 'rgba(0,0,0,.5)' }}>
-          <div className="modal-dialog modal-dialog-centered"><div className="modal-content">
-            <div className="modal-header"><h5 className="modal-title">Receive {receiving.requestNumber}</h5><button className="btn-close" onClick={() => setReceiving(null)} aria-label="Close"></button></div>
+          <div className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div className="modal-content">
+            <div className="modal-header">
+              <h5 className="modal-title">Receive {receiving.requestNumber}</h5>
+              <button className="btn-close" onClick={() => { setReceiving(null); setReceiveItems([]); }} aria-label="Close"></button>
+            </div>
             <div className="modal-body">
-              <p>Mark the purchase as received. Each line must have a part number to update stock.</p>
+              <p className="small text-muted mb-3">
+                Enter the actual unit price paid for each purchased item (or leave 0 to fill in later via Edit), then choose where to receive the stock. Each line must have a part number.
+              </p>
+              {receiveItems.some((item) => !item.partNumber?.trim()) && (
+                <div className="alert alert-warning py-2 small mb-3">
+                  <i className="bi bi-exclamation-triangle me-1"></i>
+                  One or more items do not have a Part Number. Edit the request first to assign part numbers before receiving.
+                </div>
+              )}
+              <div className="table-responsive mb-3">
+                <table className="table table-sm align-middle mb-0">
+                  <thead className="table-light">
+                    <tr>
+                      <th>Part #</th>
+                      <th>Part Name</th>
+                      <th className="text-end">Qty</th>
+                      <th className="text-end">Actual Unit Price (ETB)</th>
+                      <th className="text-end">Line Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {receiveItems.map((item, index) => (
+                      <tr key={item.id || index}>
+                        <td className="text-nowrap">{item.partNumber || <span className="text-danger">Missing</span>}</td>
+                        <td>{item.partName}</td>
+                        <td className="text-end text-nowrap">{item.requestedQty} {item.unit}</td>
+                        <td style={{ width: 150 }}>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            placeholder="0.00"
+                            className="form-control form-control-sm text-end"
+                            value={item.estimatedUnitPrice || ''}
+                            onChange={(e) =>
+                              updateReceiveItem(index, {
+                                estimatedUnitPrice: e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)),
+                              })
+                            }
+                          />
+                        </td>
+                        <td className="text-end text-nowrap fw-medium">
+                          ETB {(item.requestedQty * item.estimatedUnitPrice).toLocaleString()}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="text-end fw-bold mb-3">Total Purchase Cost: ETB {receiveTotal.toLocaleString()}</div>
               <div className="d-grid gap-2">
-                <button className="btn btn-primary" onClick={() => void setRequestStatus(receiving, 'PURCHASED', 'WAREHOUSE')}>Receive into Backup Warehouse</button>
-                <button className="btn btn-outline-primary" onClick={() => void setRequestStatus(receiving, 'PURCHASED', 'INVENTORY')}>Receive into Front Inventory</button>
+                <button
+                  className="btn btn-primary"
+                  disabled={submittingReceive}
+                  onClick={() => void setRequestStatus(receiving, 'PURCHASED', 'WAREHOUSE', receiveItems)}
+                >
+                  {submittingReceive ? 'Receiving...' : 'Receive into Backup Warehouse'}
+                </button>
+                <button
+                  className="btn btn-outline-primary"
+                  disabled={submittingReceive}
+                  onClick={() => void setRequestStatus(receiving, 'PURCHASED', 'INVENTORY', receiveItems)}
+                >
+                  {submittingReceive ? 'Receiving...' : 'Receive into Front Inventory'}
+                </button>
               </div>
             </div>
-            <div className="modal-footer"><button className="btn btn-secondary btn-sm" onClick={() => setReceiving(null)}>Cancel</button></div>
+            <div className="modal-footer">
+              <button className="btn btn-secondary btn-sm" onClick={() => { setReceiving(null); setReceiveItems([]); }} disabled={submittingReceive}>Cancel</button>
+            </div>
           </div></div>
         </div>
       )}

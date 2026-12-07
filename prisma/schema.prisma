@@ -352,6 +352,7 @@ model PurchaseRequest {
   supplierName         String?
   priority             String                @default("NORMAL") // NORMAL, URGENT
   status               String                @default("PENDING") // PENDING, APPROVED, PURCHASED, CANCELLED
+  receivedTo           String?               // WAREHOUSE, INVENTORY
   requestDate          DateTime              @default(now())
   totalEstimatedAmount Float                 @default(0.0)
   notes                String?

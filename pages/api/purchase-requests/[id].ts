@@ -6,6 +6,132 @@ import { normalizePurchaseRequestItems } from '@/lib/purchaseRequests';
 const allowedRoles = ['ADMIN', 'MANAGER', 'STOREKEEPER'];
 const statuses = ['PENDING', 'APPROVED', 'PURCHASED', 'CANCELLED'];
 
+const normalizeUpdateText = (value: unknown) =>
+  value === undefined ? undefined : String(value || '').trim() || null;
+
+async function resolveReceivedStore(
+  tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
+  requestId: string,
+  recordedStore: string | null
+) {
+  if (recordedStore) return recordedStore;
+  const audit = await tx.auditLog.findFirst({
+    where: {
+      entity: 'PURCHASE_REQUEST',
+      entityId: requestId,
+      details: { contains: 'stock into ' },
+    },
+    orderBy: { createdAt: 'desc' },
+  });
+  if (!audit?.details) return null;
+  if (audit.details.endsWith('WAREHOUSE')) return 'WAREHOUSE';
+  if (audit.details.endsWith('INVENTORY')) return 'INVENTORY';
+  return null;
+}
+
+async function applyReceivedItemToStore(
+  tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
+  receiveTo: string,
+  item: ReturnType<typeof normalizePurchaseRequestItems>['items'][number]
+) {
+  const partNumber = item.partNumber!.trim();
+  const baseCreate = {
+    partNumber,
+    name: item.partName,
+    category: item.category || 'General',
+    unit: item.unit,
+    quantity: item.requestedQty,
+    buyingPrice: item.estimatedUnitPrice,
+    sellingPrice: item.estimatedUnitPrice,
+  };
+  const updateData = {
+    quantity: { increment: item.requestedQty },
+    ...(item.estimatedUnitPrice > 0 ? { buyingPrice: item.estimatedUnitPrice } : {}),
+  };
+
+  if (receiveTo === 'WAREHOUSE') {
+    await tx.warehouseItem.upsert({ where: { partNumber }, update: updateData, create: baseCreate });
+  } else {
+    await tx.inventoryPart.upsert({ where: { partNumber }, update: updateData, create: baseCreate });
+  }
+}
+
+async function updatePurchasedItemPrices(
+  tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
+  existingItems: Array<{
+    id: string;
+    partNumber: string | null;
+    partName: string;
+    requestedQty: number;
+    estimatedUnitPrice: number;
+    remarks: string | null;
+  }>,
+  rawItems: unknown,
+  targetStore: string | null
+): Promise<{ totalAmount: number } | { error: string; statusCode: number }> {
+  if (!Array.isArray(rawItems) || rawItems.length !== existingItems.length) {
+    return {
+      error: 'Items cannot be added or removed after stock has already been received',
+      statusCode: 400,
+    };
+  }
+
+  let totalAmount = 0;
+  const seenIds = new Set<string>();
+  for (let index = 0; index < rawItems.length; index++) {
+    const incoming = rawItems[index];
+    if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) {
+      return { error: 'Each purchase request item must be an object', statusCode: 400 };
+    }
+    const input = incoming as Record<string, unknown>;
+    const existingItem =
+      typeof input.id === 'string'
+        ? existingItems.find((row) => row.id === input.id)
+        : existingItems[index];
+    if (!existingItem || seenIds.has(existingItem.id)) {
+      return { error: 'Unable to match unique purchase request item for price update', statusCode: 400 };
+    }
+    seenIds.add(existingItem.id);
+
+    if (input.requestedQty !== undefined && Number(input.requestedQty) !== existingItem.requestedQty) {
+      return {
+        error: `Quantity for "${existingItem.partName}" cannot be changed after stock is received`,
+        statusCode: 400,
+      };
+    }
+
+    const unitPrice = Number(input.estimatedUnitPrice ?? existingItem.estimatedUnitPrice);
+    if (!Number.isFinite(unitPrice) || unitPrice < 0) {
+      return { error: `Unit price for "${existingItem.partName}" must be non-negative`, statusCode: 400 };
+    }
+    const remarks =
+      input.remarks === undefined
+        ? existingItem.remarks
+        : typeof input.remarks === 'string'
+          ? input.remarks.trim() || null
+          : null;
+
+    const lineTotal = existingItem.requestedQty * unitPrice;
+    totalAmount += lineTotal;
+
+    await tx.purchaseRequestItem.update({
+      where: { id: existingItem.id },
+      data: { estimatedUnitPrice: unitPrice, totalEstimatedPrice: lineTotal, remarks },
+    });
+
+    if (existingItem.partNumber?.trim() && unitPrice > 0) {
+      const partNumber = existingItem.partNumber.trim();
+      if (targetStore === 'WAREHOUSE') {
+        await tx.warehouseItem.updateMany({ where: { partNumber }, data: { buyingPrice: unitPrice } });
+      } else if (targetStore === 'INVENTORY') {
+        await tx.inventoryPart.updateMany({ where: { partNumber }, data: { buyingPrice: unitPrice } });
+      }
+    }
+  }
+
+  return { totalAmount };
+}
+
 export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, user) => {
   const requestId = String(req.query.id || '');
 
@@ -48,15 +174,6 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
       return res.status(400).json({ error: 'Request date is invalid' });
     }
 
-    let normalizedItems: ReturnType<typeof normalizePurchaseRequestItems> | undefined;
-    if (req.body?.items !== undefined) {
-      try {
-        normalizedItems = normalizePurchaseRequestItems(req.body.items);
-      } catch (error) {
-        return res.status(400).json({ error: error instanceof Error ? error.message : 'Invalid request items' });
-      }
-    }
-
     try {
       const result = await prisma.$transaction(async (tx) => {
         const existing = await tx.purchaseRequest.findUnique({
@@ -68,12 +185,39 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
         if (existing.status === 'PURCHASED' && receiveTo) {
           return { error: 'Stock has already been received for this request', statusCode: 409 };
         }
+        if (existing.status === 'PURCHASED' && status && status !== 'PURCHASED') {
+          return { error: 'Received purchase requests cannot change status', statusCode: 409 };
+        }
         if (receiveTo && existing.status !== 'APPROVED') {
           return { error: 'Only approved purchase requests can be received', statusCode: 409 };
         }
 
-        const itemsToReceive = normalizedItems?.items || existing.items;
+        let normalizedItems: ReturnType<typeof normalizePurchaseRequestItems> | undefined;
+        let purchasedTotalAmount: number | undefined;
+
+        if (existing.status === 'PURCHASED' && req.body?.items !== undefined) {
+          const targetStore = await resolveReceivedStore(tx, requestId, existing.receivedTo);
+          const priceUpdate = await updatePurchasedItemPrices(
+            tx,
+            existing.items,
+            req.body.items,
+            targetStore
+          );
+          if ('error' in priceUpdate) return priceUpdate;
+          purchasedTotalAmount = priceUpdate.totalAmount;
+        } else if (req.body?.items !== undefined) {
+          try {
+            normalizedItems = normalizePurchaseRequestItems(req.body.items);
+          } catch (error) {
+            return {
+              error: error instanceof Error ? error.message : 'Invalid request items',
+              statusCode: 400,
+            };
+          }
+        }
+
         if (receiveTo) {
+          const itemsToReceive = normalizedItems?.items || existing.items;
           const missingPart = itemsToReceive.find((item) => !item.partNumber?.trim());
           if (missingPart) {
             return {
@@ -83,43 +227,14 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
           }
           const claimed = await tx.purchaseRequest.updateMany({
             where: { id: requestId, status: 'APPROVED' },
-            data: { status: 'PURCHASED' },
+            data: { status: 'PURCHASED', receivedTo: receiveTo },
           });
           if (claimed.count !== 1) {
             return { error: 'Purchase request is no longer available for receiving', statusCode: 409 };
           }
 
           for (const item of itemsToReceive) {
-            const partNumber = item.partNumber!.trim();
-            if (receiveTo === 'WAREHOUSE') {
-              await tx.warehouseItem.upsert({
-                where: { partNumber },
-                update: { quantity: { increment: item.requestedQty } },
-                create: {
-                  partNumber,
-                  name: item.partName,
-                  category: item.category || 'General',
-                  unit: item.unit,
-                  quantity: item.requestedQty,
-                  buyingPrice: item.estimatedUnitPrice,
-                  sellingPrice: item.estimatedUnitPrice,
-                },
-              });
-            } else {
-              await tx.inventoryPart.upsert({
-                where: { partNumber },
-                update: { quantity: { increment: item.requestedQty } },
-                create: {
-                  partNumber,
-                  name: item.partName,
-                  category: item.category || 'General',
-                  unit: item.unit,
-                  quantity: item.requestedQty,
-                  buyingPrice: item.estimatedUnitPrice,
-                  sellingPrice: item.estimatedUnitPrice,
-                },
-              });
-            }
+            await applyReceivedItemToStore(tx, receiveTo, item);
           }
         }
 
@@ -130,14 +245,13 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
           where: { id: requestId },
           data: {
             status,
+            receivedTo: receiveTo ?? existing.receivedTo ?? undefined,
             requestDate,
-            supplierName:
-              req.body?.supplierName === undefined
-                ? undefined
-                : String(req.body.supplierName || '').trim() || null,
+            supplierName: normalizeUpdateText(req.body?.supplierName),
             priority:
               req.body?.priority === undefined ? undefined : String(req.body.priority).toUpperCase(),
-            notes: req.body?.notes === undefined ? undefined : String(req.body.notes || '').trim() || null,
+            notes: normalizeUpdateText(req.body?.notes),
+            ...(purchasedTotalAmount !== undefined ? { totalEstimatedAmount: purchasedTotalAmount } : {}),
             ...(normalizedItems
               ? {
                   totalEstimatedAmount: normalizedItems.totalEstimatedAmount,

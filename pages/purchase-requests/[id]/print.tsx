@@ -12,7 +12,6 @@ interface PrintRequest {
   priority: string;
   status: string;
   requestDate: string;
-  totalEstimatedAmount: number;
   notes?: string | null;
   items: Array<{
     partNumber?: string | null;
@@ -20,8 +19,6 @@ interface PrintRequest {
     category?: string | null;
     unit: string;
     requestedQty: number;
-    estimatedUnitPrice: number;
-    totalEstimatedPrice: number;
     remarks?: string | null;
   }>;
 }
@@ -119,7 +116,7 @@ export default function PurchaseRequestPrintPage() {
           <thead>
             <tr>
               <th>S/N</th><th>Part Number</th><th>Description / Part Name</th><th>Category</th>
-              <th>Unit</th><th>Qty</th><th>Est. Unit Price</th><th>Total Est. Price</th><th>Remarks</th>
+              <th>Unit</th><th>Qty</th><th>Remarks</th>
             </tr>
           </thead>
           <tbody>
@@ -131,15 +128,10 @@ export default function PurchaseRequestPrintPage() {
                 <td>{item.category || '-'}</td>
                 <td>{item.unit}</td>
                 <td className="text-end">{item.requestedQty}</td>
-                <td className="text-end">{item.estimatedUnitPrice.toLocaleString()}</td>
-                <td className="text-end">{item.totalEstimatedPrice.toLocaleString()}</td>
                 <td>{item.remarks || ''}</td>
               </tr>
             ))}
           </tbody>
-          <tfoot>
-            <tr><td colSpan={7} className="text-end fw-bold">Total Estimated Amount (ETB)</td><td className="text-end fw-bold">{request.totalEstimatedAmount.toLocaleString()}</td><td></td></tr>
-          </tfoot>
         </table>
 
         <div className="mt-3"><strong>Notes:</strong> {request.notes || '—'}</div>
