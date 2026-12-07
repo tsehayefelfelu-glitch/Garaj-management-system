@@ -42,6 +42,12 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
       return res.status(400).json({ error: 'Priority must be NORMAL or URGENT' });
     }
 
+    const requestDate =
+      req.body?.requestDate === undefined ? undefined : new Date(req.body.requestDate);
+    if (requestDate && Number.isNaN(requestDate.getTime())) {
+      return res.status(400).json({ error: 'Request date is invalid' });
+    }
+
     let normalizedItems: ReturnType<typeof normalizePurchaseRequestItems> | undefined;
     if (req.body?.items !== undefined) {
       try {
@@ -124,6 +130,7 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
           where: { id: requestId },
           data: {
             status,
+            requestDate,
             supplierName:
               req.body?.supplierName === undefined
                 ? undefined

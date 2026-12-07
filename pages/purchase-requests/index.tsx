@@ -30,6 +30,8 @@ interface PurchaseRequest {
 }
 
 interface CatalogPart {
+  key: string;
+  source: 'Front' | 'Warehouse';
   partNumber: string;
   name: string;
   category: string;
@@ -89,7 +91,9 @@ export default function PurchaseRequestsPage() {
   useEffect(() => {
     Promise.all([axios.get('/api/inventory'), axios.get('/api/warehouse')])
       .then(([inventory, warehouse]) => {
-        const parts = [...inventory.data, ...warehouse.data.items].map((part: any) => ({
+        const mapPart = (part: any, source: 'Front' | 'Warehouse'): CatalogPart => ({
+          key: `${source}-${part.partNumber}`,
+          source,
           partNumber: part.partNumber,
           name: part.name,
           category: part.category || '',
@@ -97,7 +101,11 @@ export default function PurchaseRequestsPage() {
           quantity: part.quantity,
           lowStockAlert: part.lowStockAlert,
           buyingPrice: part.buyingPrice || 0,
-        }));
+        });
+        const parts = [
+          ...inventory.data.map((part: any) => mapPart(part, 'Front')),
+          ...warehouse.data.items.map((part: any) => mapPart(part, 'Warehouse')),
+        ];
         setCatalog(parts);
       })
       .catch((error: any) => {
@@ -139,8 +147,8 @@ export default function PurchaseRequestsPage() {
     setItems((current) => current.map((item, i) => (i === index ? { ...item, ...patch } : item)));
   };
 
-  const addCatalogItem = (partNumber: string) => {
-    const part = catalog.find((row) => row.partNumber === partNumber);
+  const addCatalogItem = (catalogKey: string) => {
+    const part = catalog.find((row) => row.key === catalogKey);
     if (!part) return;
     setItems((current) => [
       ...current,
@@ -350,7 +358,7 @@ export default function PurchaseRequestsPage() {
                   <div className="d-flex flex-wrap gap-2 align-items-center mb-3">
                     <select className="form-select form-select-sm" style={{ maxWidth: 360 }} defaultValue="" onChange={(e) => { addCatalogItem(e.target.value); e.currentTarget.value = ''; }}>
                       <option value="">Add an existing inventory / warehouse item...</option>
-                      {catalog.map((part) => <option key={`${part.partNumber}-${part.quantity}`} value={part.partNumber}>{part.partNumber} — {part.name} (stock: {part.quantity})</option>)}
+                      {catalog.map((part) => <option key={part.key} value={part.key}>[{part.source}] {part.partNumber} — {part.name} (stock: {part.quantity})</option>)}
                     </select>
                     <button type="button" className="btn btn-sm btn-outline-warning" onClick={loadLowStock}><i className="bi bi-lightning me-1"></i>Auto-Load Low Stock Items</button>
                     <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => setItems((current) => [...current, blankItem()])}>Add Manual Part</button>

@@ -84,7 +84,19 @@ export default function PurchaseRequestPrintPage() {
       </div>
       <main className="purchase-print">
         <header className="d-flex align-items-center justify-content-between border-bottom border-dark pb-2 mb-3">
-          <div className="logo-circle">WD</div>
+          <div className="logo-circle" style={{ overflow: 'hidden' }}>
+            <img
+              src="/images/garage-workshop.jpg"
+              alt="Garage Logo"
+              style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }}
+              onError={(e) => {
+                (e.target as HTMLImageElement).style.display = 'none';
+                if ((e.target as HTMLImageElement).parentElement) {
+                  (e.target as HTMLImageElement).parentElement!.textContent = 'WD';
+                }
+              }}
+            />
+          </div>
           <div className="text-center flex-grow-1 px-2">
             <h4 className="fw-bold mb-1">{garageName}</h4>
             <div className="fw-semibold">ዋይዝ ዲጂታል ሞተርስ ኢንጂነሪንግ</div>
