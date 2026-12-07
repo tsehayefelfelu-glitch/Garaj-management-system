@@ -90,6 +90,7 @@ model InventoryPart {
   updatedAt      DateTime    @updatedAt
 
   jobCardParts   JobCardPart[]
+  stockTransfers StockTransfer[] @relation("InventoryPartTransfers")
 
   @@index([name])
   @@index([category])
@@ -287,12 +288,98 @@ model AuditLog {
   userId    String?
   user      User?    @relation(fields: [userId], references: [id])
   username  String?
-  action    String   // CREATE, UPDATE, DELETE, CONVERT, TERMINATE, LOGIN
-  entity    String   // JOB_CARD, PROFORMA, INVENTORY, CUSTOMER, INVOICE
+  action    String   // CREATE, UPDATE, DELETE, CONVERT, TERMINATE, LOGIN, TRANSFER, PURCHASE
+  entity    String   // JOB_CARD, PROFORMA, INVENTORY, WAREHOUSE, TRANSFER, PURCHASE_REQUEST, CUSTOMER, INVOICE
   entityId  String?
   details   String?
   ipAddress String?
   createdAt DateTime @default(now())
 
   @@map("audit_logs")
+}
+
+model WarehouseItem {
+  id            String   @id @default(uuid())
+  partNumber    String   @unique
+  name          String
+  category      String   @default("General")
+  quantity      Int      @default(0)
+  buyingPrice   Float    @default(0.0)
+  sellingPrice  Float    @default(0.0)
+  lowStockAlert Int      @default(5)
+  unit          String   @default("Pcs")
+  location      String?  // Shelf / Rack / Back Store
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  stockTransfers StockTransfer[] @relation("WarehouseItemTransfers")
+
+  @@index([name])
+  @@index([category])
+  @@map("warehouse_items")
+}
+
+model StockTransfer {
+  id              String   @id @default(uuid())
+  transferNumber  String   @unique // e.g. TRF-1001
+  direction       String   @default("WAREHOUSE_TO_INVENTORY") // WAREHOUSE_TO_INVENTORY, INVENTORY_TO_WAREHOUSE
+  warehouseItemId String?
+  inventoryPartId String?
+  warehouseItem   WarehouseItem? @relation("WarehouseItemTransfers", fields: [warehouseItemId], references: [id], onDelete: SetNull)
+  inventoryPart   InventoryPart? @relation("InventoryPartTransfers", fields: [inventoryPartId], references: [id], onDelete: SetNull)
+  partNumber      String
+  partName        String
+  category        String   @default("General")
+  unit            String   @default("Pcs")
+  quantity        Int
+  transferredBy   String?
+  transferDate    DateTime @default(now())
+  notes           String?
+  createdAt       DateTime @default(now())
+
+  @@index([transferNumber])
+  @@index([direction])
+  @@index([transferDate])
+  @@index([partNumber])
+  @@map("stock_transfers")
+}
+
+model PurchaseRequest {
+  id                   String                @id @default(uuid())
+  requestNumber        String                @unique // e.g. PR-1001
+  requestedBy          String?
+  supplierName         String?
+  priority             String                @default("NORMAL") // NORMAL, URGENT
+  status               String                @default("PENDING") // PENDING, APPROVED, PURCHASED, CANCELLED
+  requestDate          DateTime              @default(now())
+  totalEstimatedAmount Float                 @default(0.0)
+  notes                String?
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+
+  items                PurchaseRequestItem[]
+
+  @@index([status])
+  @@index([requestNumber])
+  @@map("purchase_requests")
+}
+
+model PurchaseRequestItem {
+  id                  String          @id @default(uuid())
+  purchaseRequestId   String
+  purchaseRequest     PurchaseRequest @relation(fields: [purchaseRequestId], references: [id], onDelete: Cascade)
+  partNumber          String?
+  partName            String
+  category            String?
+  unit                String          @default("Pcs")
+  currentStock        Int             @default(0)
+  requestedQty        Int             @default(1)
+  estimatedUnitPrice  Float           @default(0.0)
+  totalEstimatedPrice Float           @default(0.0)
+  remarks             String?
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  @@map("purchase_request_items")
 }

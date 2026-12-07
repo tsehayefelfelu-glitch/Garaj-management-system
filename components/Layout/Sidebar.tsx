@@ -167,6 +167,18 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen }) => {
                 <span>Inventory / Store</span>
               </Link>
             </li>
+            <li className={`sidebar-item ${isActive('/warehouse') ? 'active' : ''}`}>
+              <Link href="/warehouse">
+                <i className="bi bi-building"></i>
+                <span>Backup Warehouse</span>
+              </Link>
+            </li>
+            <li className={`sidebar-item ${isActive('/purchase-requests') ? 'active' : ''}`}>
+              <Link href="/purchase-requests">
+                <i className="bi bi-cart-check"></i>
+                <span>Purchase Requests</span>
+              </Link>
+            </li>
           </>
         )}
 

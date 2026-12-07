@@ -38,8 +38,10 @@ export default function NewProformaPage() {
   const [proformaDate, setProformaDate] = useState(new Date().toISOString().slice(0, 10));
   const [deliveryDays, setDeliveryDays] = useState<number>(0);
   const [note, setNote] = useState('');
+  const [proformaInfoOpen, setProformaInfoOpen] = useState(true);
 
   // Card 2: Services and Products (Images 2, 3, 5)
+  const [servicesProductsOpen, setServicesProductsOpen] = useState(true);
   const [pricingOption, setPricingOption] = useState<PricingOptionCode>('SEPARATE');
   const [servicesList, setServicesList] = useState<ProformaServiceRow[]>([]);
   const [selectedServiceId, setSelectedServiceId] = useState('');
@@ -85,6 +87,10 @@ export default function NewProformaPage() {
       ? vehicles.filter((v) => v.customerId === selectedCustomerId)
       : [];
   const selectedVehicleObj = vehicles.find((v) => v.id === selectedVehicleId);
+  const customerPreview = isNewCustomer ? newCustomerName : selectedCustomerObj?.name;
+  const vehiclePreview = isNewVehicle
+    ? newPlateNumber
+    : selectedVehicleObj?.plateNumber || (selectedVehicleObj ? 'Skipped Plate' : '');
 
   const customerOptions = [
     { value: 'NEW', label: 'New Customer' },
@@ -314,13 +320,30 @@ export default function NewProformaPage() {
       <div className="container-fluid p-0 d-flex flex-column gap-4">
         {/* Card 1: Proforma Information (Matching Screenshots 1, 4, 6) */}
         <div style={sectionCardStyle}>
-          <div className="px-4 py-3" style={sectionHeaderStyle}>
+          <button
+            type="button"
+            className="px-4 py-3 w-100 d-flex justify-content-between align-items-center text-start"
+            style={{
+              ...sectionHeaderStyle,
+              border: 0,
+              borderBottom: proformaInfoOpen ? '1px solid #d1d5db' : 'none',
+              cursor: 'pointer',
+            }}
+            aria-expanded={proformaInfoOpen}
+            onClick={() => setProformaInfoOpen((open) => !open)}
+          >
             <span className="fw-semibold" style={{ color: '#0284c7' }}>
               Proforma Information
+              {!proformaInfoOpen && (customerPreview || vehiclePreview) && (
+                <small className="text-secondary fw-normal ms-2">
+                  / {[customerPreview, vehiclePreview].filter(Boolean).join(' — ')}
+                </small>
+              )}
             </span>
-          </div>
+            <i className={`bi bi-chevron-${proformaInfoOpen ? 'up' : 'down'} small text-secondary`}></i>
+          </button>
 
-          <div className="p-4">
+          {proformaInfoOpen && <div className="p-4">
             <div className="row g-3 align-items-center">
               {/* Row 1: Customer dropdown | Customer Name */}
               <div className="col-12 col-md-6">
@@ -478,16 +501,36 @@ export default function NewProformaPage() {
                 </div>
               </div>
             </div>
-          </div>
+          </div>}
         </div>
 
         {/* Card 2: Services and Products (Matching Screenshots 2, 3, 5) */}
         <div style={sectionCardStyle}>
-          <div className="px-4 py-3" style={sectionHeaderStyle}>
-            <span className="fw-semibold text-dark">Services and Products</span>
-          </div>
+          <button
+            type="button"
+            className="px-4 py-3 w-100 d-flex justify-content-between align-items-center text-start"
+            style={{
+              ...sectionHeaderStyle,
+              border: 0,
+              borderBottom: servicesProductsOpen ? '1px solid #d1d5db' : 'none',
+              cursor: 'pointer',
+            }}
+            aria-expanded={servicesProductsOpen}
+            onClick={() => setServicesProductsOpen((open) => !open)}
+          >
+            <span className="fw-semibold" style={{ color: '#0284c7' }}>
+              Services and Products
+              {!servicesProductsOpen && (
+                <small className="text-secondary fw-normal ms-2">
+                  ({servicesList.length} {servicesList.length === 1 ? 'Service' : 'Services'}, {partsList.length}{' '}
+                  {partsList.length === 1 ? 'Part' : 'Parts'})
+                </small>
+              )}
+            </span>
+            <i className={`bi bi-chevron-${servicesProductsOpen ? 'up' : 'down'} small text-secondary`}></i>
+          </button>
 
-          <div className="p-4">
+          {servicesProductsOpen && <div className="p-4">
             {/* Pricing Options Dropdown (Screenshot 5 exact 5 options) */}
             <div className="row mb-4 align-items-center">
               <div className="col-12 col-md-7">
@@ -507,7 +550,7 @@ export default function NewProformaPage() {
                         </option>
                       ))}
                     </select>
-                  </div>
+                          </div>
                 </div>
               </div>
             </div>
@@ -718,7 +761,7 @@ export default function NewProformaPage() {
                 <i className="bi bi-printer me-1"></i> Save &amp; Print
               </button>
             </div>
-          </div>
+          </div>}
         </div>
       </div>
 

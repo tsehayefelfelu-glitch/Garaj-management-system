@@ -69,3 +69,36 @@ export async function getNextInvoiceNumber(): Promise<{ invoiceNumber: string; f
     fsNumber: String(maxFs + 1).padStart(8, '0'),
   };
 }
+
+async function getNextPrefixedNumber(
+  prefix: string,
+  startBase: number,
+  fetchCodes: () => Promise<Array<string | null | undefined>>
+): Promise<string> {
+  const codes = await fetchCodes();
+  const pattern = new RegExp(`^${prefix}-(\\d+)$`);
+  let maxVal = startBase;
+  for (const code of codes) {
+    if (!code) continue;
+    const match = code.match(pattern);
+    if (match) {
+      const num = parseInt(match[1], 10);
+      if (!isNaN(num) && num > maxVal) maxVal = num;
+    }
+  }
+  return `${prefix}-${maxVal + 1}`;
+}
+
+export async function getNextPurchaseRequestNumber(): Promise<string> {
+  return getNextPrefixedNumber('PR', 1000, async () => {
+    const rows = await prisma.purchaseRequest.findMany({ select: { requestNumber: true } });
+    return rows.map((r) => r.requestNumber);
+  });
+}
+
+export async function getNextTransferNumber(): Promise<string> {
+  return getNextPrefixedNumber('TRF', 1000, async () => {
+    const rows = await prisma.stockTransfer.findMany({ select: { transferNumber: true } });
+    return rows.map((r) => r.transferNumber);
+  });
+}

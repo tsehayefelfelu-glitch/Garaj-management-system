@@ -47,6 +47,12 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar }) => {
     if (path === '/proforma/converted') return [{ label: 'Converted Proformas' }];
     if (path === '/proforma/terminated') return [{ label: 'Terminated Proformas' }];
     if (path.startsWith('/proforma')) return [{ label: 'Proforma Management' }];
+    if (path === '/warehouse' || path.startsWith('/warehouse/')) return [{ label: 'Backup Warehouse' }];
+    if (path === '/purchase-requests') return [{ label: 'Purchase Requests' }];
+    if (path === '/purchase-requests/[id]/print') {
+      return [{ label: 'Purchase Requests', href: '/purchase-requests' }, { label: 'Print Purchase Request' }];
+    }
+    if (path.startsWith('/purchase-requests')) return [{ label: 'Purchase Requests' }];
     if (path.startsWith('/inventory')) return [{ label: 'Inventory / Store' }];
     if (path.startsWith('/customer-credits')) return [{ label: 'Customer Credits' }];
     if (path.startsWith('/vehicles')) return [{ label: 'Vehicles' }];

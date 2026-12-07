@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import Head from 'next/head';
+import Link from 'next/link';
 import axios from 'axios';
 import { useToast, confirmModal } from '@/context/ToastContext';
 
@@ -26,6 +27,9 @@ export default function InventoryPage() {
   // Edit / Restock Modal State
   const [editingPart, setEditingPart] = useState<any>(null);
   const [adjustQty, setAdjustQty] = useState('');
+  const [returningPart, setReturningPart] = useState<any>(null);
+  const [returnQuantity, setReturnQuantity] = useState(1);
+  const [returnNotes, setReturnNotes] = useState('');
 
   useEffect(() => {
     fetchInventory();
@@ -115,6 +119,28 @@ export default function InventoryPage() {
     }
   };
 
+  const handleReturnToWarehouse = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!returningPart) return;
+    setSaving(true);
+    try {
+      await axios.post('/api/warehouse/transfer', {
+        direction: 'INVENTORY_TO_WAREHOUSE',
+        partNumber: returningPart.partNumber,
+        quantity: returnQuantity,
+        notes: returnNotes,
+      });
+      toast.success('Stock returned to Backup Warehouse');
+      setReturningPart(null);
+      setReturnNotes('');
+      await fetchInventory();
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || 'Failed to return stock');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const categories = ['ALL', ...Array.from(new Set(parts.map((p) => p.category).filter(Boolean)))];
 
   const filteredParts = parts.filter((p) => {
@@ -138,15 +164,18 @@ export default function InventoryPage() {
       </Head>
 
       <div className="container-fluid p-0">
-        <div className="d-flex justify-content-between align-items-center mb-3">
+        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
           <div>
             <h4 className="fw-bold mb-0 text-dark">Inventory / Store Management</h4>
             <p className="text-muted small mb-0">Track spare parts, stock levels, selling prices, auto-deduction, and reorders</p>
           </div>
-          <button className="btn btn-primary btn-sm d-flex align-items-center gap-1" onClick={() => setShowModal(true)}>
-            <i className="bi bi-plus-circle"></i>
-            <span>+ Add Spare Part</span>
-          </button>
+          <div className="d-flex flex-wrap gap-2">
+            <Link href="/warehouse" className="btn btn-outline-primary btn-sm"><i className="bi bi-boxes me-1"></i>Go to Backup Warehouse</Link>
+            <Link href="/purchase-requests" className="btn btn-outline-secondary btn-sm"><i className="bi bi-cart-plus me-1"></i>Create Purchase Request</Link>
+            <button className="btn btn-primary btn-sm d-flex align-items-center gap-1" onClick={() => setShowModal(true)}>
+              <i className="bi bi-plus-circle"></i><span>+ Add Spare Part</span>
+            </button>
+          </div>
         </div>
 
         {/* Low Stock Warning Banner */}
@@ -259,6 +288,18 @@ export default function InventoryPage() {
                         </td>
                         <td className="text-end">
                           <div className="btn-group btn-group-sm">
+                            <button
+                              type="button"
+                              className="btn btn-outline-primary"
+                              onClick={() => {
+                                setReturningPart(p);
+                                setReturnQuantity(1);
+                              }}
+                              title="Return stock to Backup Warehouse"
+                              disabled={p.quantity < 1}
+                            >
+                              <i className="bi bi-arrow-left-circle"></i>
+                            </button>
                             <button
                               type="button"
                               className="btn btn-outline-secondary"
@@ -511,6 +552,33 @@ export default function InventoryPage() {
                   <button type="submit" className="btn btn-primary btn-sm px-4" disabled={saving}>
                     {saving ? 'Updating...' : 'Update & Adjust Stock'}
                   </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {returningPart && (
+        <div className="modal show d-block" tabIndex={-1} style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
+          <div className="modal-dialog modal-dialog-centered">
+            <div className="modal-content border-0 shadow">
+              <form onSubmit={handleReturnToWarehouse}>
+                <div className="modal-header bg-primary text-white">
+                  <h5 className="modal-title">Return Stock to Backup Warehouse</h5>
+                  <button type="button" className="btn-close btn-close-white" onClick={() => setReturningPart(null)}></button>
+                </div>
+                <div className="modal-body">
+                  <div className="fw-semibold mb-1">{returningPart.partNumber} — {returningPart.name}</div>
+                  <div className="small text-muted mb-3">Available in Front Inventory: {returningPart.quantity} {returningPart.unit}</div>
+                  <label className="form-label small fw-semibold">Quantity</label>
+                  <input type="number" min={1} max={returningPart.quantity} className="form-control mb-3" value={returnQuantity} onChange={(e) => setReturnQuantity(Number(e.target.value))} required />
+                  <label className="form-label small fw-semibold">Notes</label>
+                  <textarea className="form-control" value={returnNotes} onChange={(e) => setReturnNotes(e.target.value)} />
+                </div>
+                <div className="modal-footer">
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setReturningPart(null)}>Cancel</button>
+                  <button type="submit" className="btn btn-primary btn-sm" disabled={saving || returnQuantity > returningPart.quantity}>{saving ? 'Returning...' : 'Return Stock'}</button>
                 </div>
               </form>
             </div>
