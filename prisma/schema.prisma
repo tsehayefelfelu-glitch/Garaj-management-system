@@ -22,6 +22,7 @@ model User {
 
   jobCards     JobCard[]   @relation("MechanicJobCards")
   auditLogs    AuditLog[]
+  employee     Employee?
 
   @@map("users")
 }
@@ -383,4 +384,85 @@ model PurchaseRequestItem {
   updatedAt           DateTime        @updatedAt
 
   @@map("purchase_request_items")
+}
+
+model Department {
+  id          String     @id @default(uuid())
+  name        String     @unique
+  code        String?
+  description String?
+  headName    String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  employees   Employee[]
+
+  @@map("departments")
+}
+
+model WorkShift {
+  id                  String     @id @default(uuid())
+  name                String     @unique
+  startTime           String     @default("08:00")
+  endTime             String     @default("17:00")
+  graceMinutes        Int        @default(15)
+  workingDaysPerMonth Int        @default(26)
+  overtimeWeekdayRate Float      @default(1.5)
+  overtimeWeekendRate Float      @default(2.0)
+  overtimeHolidayRate Float      @default(2.5)
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  employees           Employee[]
+
+  @@map("work_shifts")
+}
+
+model Employee {
+  id                 String      @id @default(uuid())
+  employeeCode       String      @unique // e.g. EMP-1001
+  userId             String?     @unique
+  user               User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  departmentId       String?
+  department         Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  shiftId            String?
+  shift              WorkShift?  @relation(fields: [shiftId], references: [id], onDelete: SetNull)
+
+  fullName           String
+  phone              String
+  emergencyContact   String?
+  emergencyPhone     String?
+  gender             String?     // MALE, FEMALE
+  dateOfBirth        DateTime?
+  address            String?
+  nationalId         String?
+  tinNumber          String?
+  pensionNumber      String?
+
+  jobTitle           String
+  employmentType     String      @default("PERMANENT") // PERMANENT, CONTRACT, DAILY_WORKER, INTERN
+  status             String      @default("ACTIVE")    // ACTIVE, ON_LEAVE, SUSPENDED, TERMINATED
+  hireDate           DateTime    @default(now())
+  probationEndDate   DateTime?
+  contractEndDate    DateTime?
+  terminationDate    DateTime?
+
+  baseSalary         Float       @default(0.0)
+  transportAllowance Float       @default(0.0)
+  housingAllowance   Float       @default(0.0)
+  otherAllowance     Float       @default(0.0)
+  commissionRate     Float       @default(0.0)
+  taxExempt          Boolean     @default(false)
+  pensionExempt      Boolean     @default(false)
+
+  bankName           String?
+  bankAccount        String?
+  notes              String?
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  @@index([fullName])
+  @@index([status])
+  @@index([departmentId])
+  @@map("employees")
 }

@@ -28,6 +28,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen }) => {
   const showRegistries = ['ADMIN', 'MANAGER', 'CASHIER'].includes(role);
   const showInventory = ['ADMIN', 'MANAGER', 'STOREKEEPER'].includes(role);
   const showReports = ['ADMIN', 'MANAGER', 'CASHIER'].includes(role);
+  const showHR = ['ADMIN', 'MANAGER'].includes(role);
   const showStaffMgmt = ['ADMIN'].includes(role);
   const showAuditLogs = ['ADMIN'].includes(role);
 
@@ -177,6 +178,30 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen }) => {
               <Link href="/purchase-requests">
                 <i className="bi bi-cart-check"></i>
                 <span>Purchase Requests</span>
+              </Link>
+            </li>
+          </>
+        )}
+
+        {showHR && (
+          <>
+            <li className="sidebar-header">HR &amp; PAYROLL</li>
+            <li className={`sidebar-item ${currentPath === '/hr' ? 'active' : ''}`}>
+              <Link href="/hr">
+                <i className="bi bi-person-badge"></i>
+                <span>HR Overview</span>
+              </Link>
+            </li>
+            <li className={`sidebar-item ${isActive('/hr/employees') ? 'active' : ''}`}>
+              <Link href="/hr/employees">
+                <i className="bi bi-people-fill"></i>
+                <span>Employees</span>
+              </Link>
+            </li>
+            <li className={`sidebar-item ${isActive('/hr/departments') ? 'active' : ''}`}>
+              <Link href="/hr/departments">
+                <i className="bi bi-diagram-3"></i>
+                <span>Departments &amp; Shifts</span>
               </Link>
             </li>
           </>

@@ -58,6 +58,28 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar }) => {
     if (path.startsWith('/vehicles')) return [{ label: 'Vehicles' }];
     if (path.startsWith('/customers')) return [{ label: 'Customers' }];
     if (path.startsWith('/reports')) return [{ label: 'Reports & Analytics' }];
+    if (path === '/hr') return [{ label: 'HR Overview' }];
+    if (path === '/hr/departments') {
+      return [{ label: 'HR Overview', href: '/hr' }, { label: 'Departments & Shifts' }];
+    }
+    if (path === '/hr/employees') {
+      return [{ label: 'HR Overview', href: '/hr' }, { label: 'Employees' }];
+    }
+    if (path === '/hr/employees/[id]/print') {
+      return [
+        { label: 'HR Overview', href: '/hr' },
+        { label: 'Employees', href: '/hr/employees' },
+        { label: 'Print Employee Record' },
+      ];
+    }
+    if (path.startsWith('/hr/employees/')) {
+      return [
+        { label: 'HR Overview', href: '/hr' },
+        { label: 'Employees', href: '/hr/employees' },
+        { label: 'Profile' },
+      ];
+    }
+    if (path.startsWith('/hr')) return [{ label: 'HR & Payroll' }];
     if (path.startsWith('/users')) return [{ label: 'Staff Management' }];
     if (path.startsWith('/audit-logs')) return [{ label: 'Audit Logs' }];
     return [{ label: 'Home' }];

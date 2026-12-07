@@ -102,3 +102,10 @@ export async function getNextTransferNumber(): Promise<string> {
     return rows.map((r) => r.transferNumber);
   });
 }
+
+export async function getNextEmployeeCode(): Promise<string> {
+  return getNextPrefixedNumber('EMP', 1000, async () => {
+    const rows = await prisma.employee.findMany({ select: { employeeCode: true } });
+    return rows.map((r) => r.employeeCode);
+  });
+}
