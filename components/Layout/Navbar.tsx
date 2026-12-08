@@ -68,6 +68,9 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar }) => {
     if (path === '/hr/advances') {
       return [{ label: 'HR Overview', href: '/hr' }, { label: 'Advances & Loans' }];
     }
+    if (path === '/hr/disciplinary') {
+      return [{ label: 'HR Overview', href: '/hr' }, { label: 'Documents & Disciplinary' }];
+    }
     if (path === '/hr/payroll') {
       return [{ label: 'HR Overview', href: '/hr' }, { label: 'Payroll' }];
     }

@@ -106,6 +106,9 @@ export default function HrOverviewPage() {
             <Link href="/hr/payroll" className="btn btn-outline-primary btn-sm">
               <i className="bi bi-cash-coin me-1"></i> Payroll
             </Link>
+            <Link href="/hr/disciplinary" className="btn btn-outline-secondary btn-sm">
+              <i className="bi bi-folder-check me-1"></i> Docs &amp; Disciplinary
+            </Link>
             <Link href="/hr/departments" className="btn btn-outline-secondary btn-sm">
               <i className="bi bi-diagram-3 me-1"></i> Departments &amp; Shifts
             </Link>

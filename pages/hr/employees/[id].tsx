@@ -203,6 +203,76 @@ export default function EmployeeProfilePage() {
               </div>
             </div>
           </div>
+
+          <div className="col-lg-6">
+            <div className="card border-0 shadow-sm h-100">
+              <div className="card-header bg-white fw-bold py-3 d-flex justify-content-between align-items-center">
+                <span>Documents &amp; Licenses</span>
+                <Link href="/hr/disciplinary" className="small fw-normal text-decoration-none">Manage Docs</Link>
+              </div>
+              <div className="table-responsive">
+                <table className="table table-sm align-middle mb-0">
+                  <thead className="table-light">
+                    <tr><th>Type</th><th>Title</th><th>Expiry</th></tr>
+                  </thead>
+                  <tbody>
+                    {!employee.documents || employee.documents.length === 0 ? (
+                      <tr><td colSpan={3} className="text-center text-muted py-4 small">No documents attached yet.</td></tr>
+                    ) : employee.documents.map((d: any) => (
+                      <tr key={d.id}>
+                        <td className="small"><span className="badge bg-light text-dark border">{d.docType}</span></td>
+                        <td className="small fw-semibold">{d.title}</td>
+                        <td className="small text-muted">{d.expiryDate ? new Date(d.expiryDate).toLocaleDateString() : 'None'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div className="col-lg-6">
+            <div className="card border-0 shadow-sm h-100">
+              <div className="card-header bg-white fw-bold py-3 d-flex justify-content-between align-items-center">
+                <span>Recent Payslips &amp; Disciplinary</span>
+                <Link href="/hr/payroll" className="small fw-normal text-decoration-none">Open Payroll</Link>
+              </div>
+              <div className="table-responsive">
+                <table className="table table-sm align-middle mb-0">
+                  <thead className="table-light">
+                    <tr><th>Period / Log</th><th>Details</th><th className="text-end">Net / Date</th></tr>
+                  </thead>
+                  <tbody>
+                    {(!employee.payrollItems || employee.payrollItems.length === 0) &&
+                    (!employee.disciplinaryRecords || employee.disciplinaryRecords.length === 0) ? (
+                      <tr><td colSpan={3} className="text-center text-muted py-4 small">No payroll slips or disciplinary records yet.</td></tr>
+                    ) : (
+                      <>
+                        {(employee.payrollItems || []).map((p: any) => (
+                          <tr key={p.id}>
+                            <td className="small fw-semibold">
+                              <Link href={`/hr/payroll/${p.payrollRun.id}/payslip/${employee.id}`} className="text-decoration-none">
+                                {p.payrollRun.payrollNumber}
+                              </Link>
+                            </td>
+                            <td className="small">Payslip ({p.payrollRun.status})</td>
+                            <td className="text-end small fw-semibold text-success">ETB {p.netPay.toLocaleString()}</td>
+                          </tr>
+                        ))}
+                        {(employee.disciplinaryRecords || []).map((r: any) => (
+                          <tr key={r.id}>
+                            <td className="small"><span className="badge bg-light text-dark border">{r.recordType}</span></td>
+                            <td className="small">{r.title}</td>
+                            <td className="text-end small text-muted">{new Date(r.incidentDate).toLocaleDateString()}</td>
+                          </tr>
+                        ))}
+                      </>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </>

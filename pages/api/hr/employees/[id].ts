@@ -20,6 +20,13 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
           ...employeeInclude,
           attendanceRecords: { orderBy: { date: 'desc' }, take: 15 },
           leaveRequests: { include: { leaveType: true }, orderBy: { createdAt: 'desc' }, take: 10 },
+          documents: { orderBy: { expiryDate: 'asc' } },
+          disciplinaryRecords: { orderBy: { incidentDate: 'desc' }, take: 15 },
+          payrollItems: {
+            include: { payrollRun: { select: { id: true, payrollNumber: true, month: true, year: true, status: true } } },
+            orderBy: { createdAt: 'desc' },
+            take: 6,
+          },
         },
       });
       if (!employee) return res.status(404).json({ error: 'Employee not found' });

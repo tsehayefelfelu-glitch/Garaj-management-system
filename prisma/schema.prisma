@@ -465,6 +465,8 @@ model Employee {
   leaveRequests      LeaveRequest[]
   salaryAdvances     SalaryAdvance[]
   payrollItems       PayrollItem[]
+  documents          EmployeeDocument[]
+  disciplinaryRecords DisciplinaryRecord[]
 
   @@index([fullName])
   @@index([status])
@@ -605,4 +607,41 @@ model PayrollItem {
 
   @@unique([payrollRunId, employeeId])
   @@map("payroll_items")
+}
+
+model EmployeeDocument {
+  id              String    @id @default(uuid())
+  employeeId      String
+  employee        Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  title           String
+  docType         String    @default("CONTRACT") // CONTRACT, LICENSE, ID_CARD, CERTIFICATE, MEDICAL, OTHER
+  referenceNumber String?
+  issueDate       DateTime?
+  expiryDate      DateTime?
+  notes           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([employeeId])
+  @@index([expiryDate])
+  @@map("employee_documents")
+}
+
+model DisciplinaryRecord {
+  id           String   @id @default(uuid())
+  employeeId   String
+  employee     Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  recordType   String   @default("WARNING") // WARNING, COMMENDATION, EVALUATION
+  severity     String?  // VERBAL, WRITTEN, FINAL_WARNING, POSITIVE, REVIEW
+  incidentDate DateTime @default(now())
+  title        String
+  description  String?
+  actionTaken  String?
+  recordedBy   String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([employeeId])
+  @@index([recordType])
+  @@map("disciplinary_records")
 }

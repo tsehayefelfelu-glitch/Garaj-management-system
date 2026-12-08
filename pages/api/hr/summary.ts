@@ -13,7 +13,7 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse) => 
     const todayDate = normalizeDateOnly(now.toISOString().slice(0, 10));
     const in30Days = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
 
-    const [employees, departments, shifts, todayAttendance, pendingLeaveCount, activeAdvances, latestPayroll] =
+    const [employees, departments, shifts, todayAttendance, pendingLeaveCount, activeAdvances, latestPayroll, expiringDocumentsCount] =
       await Promise.all([
         prisma.employee.findMany({
           include: { department: { select: { id: true, name: true } } },
@@ -38,6 +38,9 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse) => 
         prisma.payrollRun.findFirst({
           orderBy: [{ year: 'desc' }, { month: 'desc' }],
           select: { id: true, payrollNumber: true, status: true, totalNet: true },
+        }),
+        prisma.employeeDocument.count({
+          where: { expiryDate: { lte: in30Days } },
         }),
       ]);
 
@@ -90,6 +93,7 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse) => 
       activeAdvancesCount: activeAdvances.length,
       activeAdvancesBalance: activeAdvances.reduce((s, a) => s + a.remainingBalance, 0),
       latestPayroll,
+      expiringDocumentsCount,
       departmentBreakdown: departments.map((d) => ({
         id: d.id,
         name: d.name,

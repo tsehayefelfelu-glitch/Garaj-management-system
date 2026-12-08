@@ -222,6 +222,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen }) => {
                 <span>Payroll</span>
               </Link>
             </li>
+            <li className={`sidebar-item ${isActive('/hr/disciplinary') ? 'active' : ''}`}>
+              <Link href="/hr/disciplinary">
+                <i className="bi bi-folder-check"></i>
+                <span>Docs &amp; Disciplinary</span>
+              </Link>
+            </li>
             <li className={`sidebar-item ${isActive('/hr/departments') ? 'active' : ''}`}>
               <Link href="/hr/departments">
                 <i className="bi bi-diagram-3"></i>
