@@ -16,7 +16,11 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
     try {
       const employee = await prisma.employee.findUnique({
         where: { id },
-        include: employeeInclude,
+        include: {
+          ...employeeInclude,
+          attendanceRecords: { orderBy: { date: 'desc' }, take: 15 },
+          leaveRequests: { include: { leaveType: true }, orderBy: { createdAt: 'desc' }, take: 10 },
+        },
       });
       if (!employee) return res.status(404).json({ error: 'Employee not found' });
       return res.status(200).json(employee);

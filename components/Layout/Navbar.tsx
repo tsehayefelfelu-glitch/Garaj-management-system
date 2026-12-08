@@ -59,6 +59,12 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar }) => {
     if (path.startsWith('/customers')) return [{ label: 'Customers' }];
     if (path.startsWith('/reports')) return [{ label: 'Reports & Analytics' }];
     if (path === '/hr') return [{ label: 'HR Overview' }];
+    if (path === '/hr/attendance') {
+      return [{ label: 'HR Overview', href: '/hr' }, { label: 'Attendance & Overtime' }];
+    }
+    if (path === '/hr/leave') {
+      return [{ label: 'HR Overview', href: '/hr' }, { label: 'Leave Management' }];
+    }
     if (path === '/hr/departments') {
       return [{ label: 'HR Overview', href: '/hr' }, { label: 'Departments & Shifts' }];
     }

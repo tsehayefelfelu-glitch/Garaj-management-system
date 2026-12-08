@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import prisma from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
-import { HR_ALLOWED_ROLES } from '@/lib/hr';
+import { HR_ALLOWED_ROLES, normalizeDateOnly } from '@/lib/hr';
 
 export default requireAuth(async (req: NextApiRequest, res: NextApiResponse) => {
   if (req.method !== 'GET') {
@@ -10,9 +10,10 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse) => 
 
   try {
     const now = new Date();
+    const todayDate = normalizeDateOnly(now.toISOString().slice(0, 10));
     const in30Days = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
 
-    const [employees, departments, shifts] = await Promise.all([
+    const [employees, departments, shifts, todayAttendance, pendingLeaveCount] = await Promise.all([
       prisma.employee.findMany({
         include: { department: { select: { id: true, name: true } } },
         orderBy: { fullName: 'asc' },
@@ -22,12 +23,21 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse) => 
         orderBy: { name: 'asc' },
       }),
       prisma.workShift.count(),
+      prisma.attendanceRecord.findMany({
+        where: { date: todayDate },
+        select: { status: true },
+      }),
+      prisma.leaveRequest.count({
+        where: { status: 'PENDING' },
+      }),
     ]);
 
     const activeEmployees = employees.filter((e) => e.status === 'ACTIVE');
     const onLeaveCount = employees.filter((e) => e.status === 'ON_LEAVE').length;
     const suspendedCount = employees.filter((e) => e.status === 'SUSPENDED').length;
     const terminatedCount = employees.filter((e) => e.status === 'TERMINATED').length;
+
+    const countAtt = (st: string) => todayAttendance.filter((a) => a.status === st).length;
 
     const monthlyBasePayrollEstimate = activeEmployees.reduce(
       (sum, e) =>
@@ -62,6 +72,12 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse) => 
       expiringContractsCount: expiringContracts.length,
       expiringContracts,
       monthlyBasePayrollEstimate,
+      presentToday: countAtt('PRESENT'),
+      lateToday: countAtt('LATE'),
+      absentToday: countAtt('ABSENT'),
+      onLeaveToday: countAtt('ON_LEAVE'),
+      attendanceMarkedToday: todayAttendance.length,
+      pendingLeaveCount,
       departmentBreakdown: departments.map((d) => ({
         id: d.id,
         name: d.name,

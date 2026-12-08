@@ -14,6 +14,12 @@ interface HrSummary {
   shiftCount: number;
   expiringContractsCount: number;
   monthlyBasePayrollEstimate: number;
+  presentToday: number;
+  lateToday: number;
+  absentToday: number;
+  onLeaveToday: number;
+  attendanceMarkedToday: number;
+  pendingLeaveCount: number;
   expiringContracts: Array<{
     id: string;
     employeeCode: string;
@@ -52,23 +58,23 @@ export default function HrOverviewPage() {
       color: 'text-primary',
     },
     {
-      label: 'Departments',
-      value: summary?.departmentCount ?? 0,
-      sub: `${summary?.shiftCount ?? 0} work shifts configured`,
-      icon: 'bi-diagram-3-fill',
+      label: 'Today Attendance',
+      value: `${summary?.presentToday ?? 0} Present`,
+      sub: `${summary?.lateToday ?? 0} late · ${summary?.absentToday ?? 0} absent · ${summary?.onLeaveToday ?? 0} leave`,
+      icon: 'bi-calendar-check-fill',
       color: 'text-success',
     },
     {
-      label: 'Expiring Contracts (30d)',
-      value: summary?.expiringContractsCount ?? 0,
-      sub: `${summary?.onLeaveCount ?? 0} on leave · ${summary?.suspendedCount ?? 0} suspended`,
+      label: 'Pending Leave & Contracts',
+      value: `${summary?.pendingLeaveCount ?? 0} Leave`,
+      sub: `${summary?.expiringContractsCount ?? 0} contracts expiring in 30d`,
       icon: 'bi-calendar2-week-fill',
-      color: (summary?.expiringContractsCount ?? 0) > 0 ? 'text-warning' : 'text-secondary',
+      color: (summary?.pendingLeaveCount ?? 0) > 0 || (summary?.expiringContractsCount ?? 0) > 0 ? 'text-warning' : 'text-secondary',
     },
     {
       label: 'Est. Monthly Base & Allowances',
       value: `ETB ${(summary?.monthlyBasePayrollEstimate ?? 0).toLocaleString()}`,
-      sub: 'Active staff base + allowances',
+      sub: `${summary?.departmentCount ?? 0} depts · ${summary?.shiftCount ?? 0} shifts`,
       icon: 'bi-cash-stack',
       color: 'text-info',
     },
@@ -84,10 +90,16 @@ export default function HrOverviewPage() {
           <div>
             <h4 className="fw-bold mb-1">Human Resources Overview</h4>
             <p className="text-muted small mb-0">
-              Manage staff profiles, departments, work shifts, and employment records.
+              Manage staff profiles, daily attendance, leave approvals, departments, and shifts.
             </p>
           </div>
           <div className="d-flex flex-wrap gap-2">
+            <Link href="/hr/attendance" className="btn btn-outline-success btn-sm">
+              <i className="bi bi-calendar-check me-1"></i> Mark Attendance
+            </Link>
+            <Link href="/hr/leave" className="btn btn-outline-warning btn-sm">
+              <i className="bi bi-calendar2-minus me-1"></i> Leave Requests
+            </Link>
             <Link href="/hr/departments" className="btn btn-outline-secondary btn-sm">
               <i className="bi bi-diagram-3 me-1"></i> Departments &amp; Shifts
             </Link>

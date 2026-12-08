@@ -461,8 +461,71 @@ model Employee {
   createdAt          DateTime    @default(now())
   updatedAt          DateTime    @updatedAt
 
+  attendanceRecords  AttendanceRecord[]
+  leaveRequests      LeaveRequest[]
+
   @@index([fullName])
   @@index([status])
   @@index([departmentId])
   @@map("employees")
+}
+
+model AttendanceRecord {
+  id            String   @id @default(uuid())
+  employeeId    String
+  employee      Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  date          DateTime
+  status        String   @default("PRESENT") // PRESENT, LATE, ABSENT, HALF_DAY, ON_LEAVE, HOLIDAY
+  checkIn       String?
+  checkOut      String?
+  lateMinutes   Int      @default(0)
+  overtimeHours Float    @default(0.0)
+  overtimeType  String   @default("WEEKDAY") // WEEKDAY, WEEKEND, HOLIDAY
+  notes         String?
+  recordedBy    String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([employeeId, date])
+  @@index([date])
+  @@index([status])
+  @@map("attendance_records")
+}
+
+model LeaveType {
+  id          String         @id @default(uuid())
+  name        String         @unique
+  daysPerYear Int            @default(16)
+  isPaid      Boolean        @default(true)
+  description String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  requests    LeaveRequest[]
+
+  @@map("leave_types")
+}
+
+model LeaveRequest {
+  id              String    @id @default(uuid())
+  requestNumber   String    @unique // e.g. LV-1001
+  employeeId      String
+  employee        Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  leaveTypeId     String
+  leaveType       LeaveType @relation(fields: [leaveTypeId], references: [id], onDelete: Restrict)
+  startDate       DateTime
+  endDate         DateTime
+  totalDays       Int       @default(1)
+  reason          String?
+  status          String    @default("PENDING") // PENDING, APPROVED, REJECTED, CANCELLED
+  approvedBy      String?
+  approvedAt      DateTime?
+  rejectionReason String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([employeeId])
+  @@index([status])
+  @@index([startDate])
+  @@map("leave_requests")
 }

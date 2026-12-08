@@ -146,6 +146,63 @@ export default function EmployeeProfilePage() {
               </div>
             </div>
           </div>
+
+          <div className="col-lg-6">
+            <div className="card border-0 shadow-sm h-100">
+              <div className="card-header bg-white fw-bold py-3 d-flex justify-content-between align-items-center">
+                <span>Recent Attendance</span>
+                <Link href="/hr/attendance" className="small fw-normal text-decoration-none">Open Attendance</Link>
+              </div>
+              <div className="table-responsive">
+                <table className="table table-sm align-middle mb-0">
+                  <thead className="table-light">
+                    <tr><th>Date</th><th>Status</th><th>Time</th><th className="text-end">OT</th></tr>
+                  </thead>
+                  <tbody>
+                    {!employee.attendanceRecords || employee.attendanceRecords.length === 0 ? (
+                      <tr><td colSpan={4} className="text-center text-muted py-4 small">No attendance records yet.</td></tr>
+                    ) : employee.attendanceRecords.map((a: any) => (
+                      <tr key={a.id}>
+                        <td className="small">{new Date(a.date).toLocaleDateString()}</td>
+                        <td><span className="badge bg-light text-dark border">{a.status}</span></td>
+                        <td className="small text-muted">{a.checkIn ? `${a.checkIn}–${a.checkOut || ''}` : '-'}</td>
+                        <td className="text-end small">{a.overtimeHours > 0 ? `${a.overtimeHours}h` : '-'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div className="col-lg-6">
+            <div className="card border-0 shadow-sm h-100">
+              <div className="card-header bg-white fw-bold py-3 d-flex justify-content-between align-items-center">
+                <span>Leave History</span>
+                <Link href="/hr/leave" className="small fw-normal text-decoration-none">Open Leave</Link>
+              </div>
+              <div className="table-responsive">
+                <table className="table table-sm align-middle mb-0">
+                  <thead className="table-light">
+                    <tr><th>Request #</th><th>Type</th><th>Dates</th><th className="text-end">Days</th><th>Status</th></tr>
+                  </thead>
+                  <tbody>
+                    {!employee.leaveRequests || employee.leaveRequests.length === 0 ? (
+                      <tr><td colSpan={5} className="text-center text-muted py-4 small">No leave requests yet.</td></tr>
+                    ) : employee.leaveRequests.map((l: any) => (
+                      <tr key={l.id}>
+                        <td className="small fw-semibold">{l.requestNumber}</td>
+                        <td className="small">{l.leaveType?.name || '-'}</td>
+                        <td className="small text-muted">{new Date(l.startDate).toLocaleDateString()}</td>
+                        <td className="text-end small">{l.totalDays}</td>
+                        <td><span className="badge bg-light text-dark border">{l.status}</span></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </>

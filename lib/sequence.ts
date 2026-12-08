@@ -109,3 +109,10 @@ export async function getNextEmployeeCode(): Promise<string> {
     return rows.map((r) => r.employeeCode);
   });
 }
+
+export async function getNextLeaveNumber(): Promise<string> {
+  return getNextPrefixedNumber('LV', 1000, async () => {
+    const rows = await prisma.leaveRequest.findMany({ select: { requestNumber: true } });
+    return rows.map((r) => r.requestNumber);
+  });
+}

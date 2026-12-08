@@ -198,6 +198,18 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen }) => {
                 <span>Employees</span>
               </Link>
             </li>
+            <li className={`sidebar-item ${isActive('/hr/attendance') ? 'active' : ''}`}>
+              <Link href="/hr/attendance">
+                <i className="bi bi-calendar-check"></i>
+                <span>Attendance</span>
+              </Link>
+            </li>
+            <li className={`sidebar-item ${isActive('/hr/leave') ? 'active' : ''}`}>
+              <Link href="/hr/leave">
+                <i className="bi bi-calendar2-minus"></i>
+                <span>Leave Requests</span>
+              </Link>
+            </li>
             <li className={`sidebar-item ${isActive('/hr/departments') ? 'active' : ''}`}>
               <Link href="/hr/departments">
                 <i className="bi bi-diagram-3"></i>
