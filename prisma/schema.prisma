@@ -463,6 +463,8 @@ model Employee {
 
   attendanceRecords  AttendanceRecord[]
   leaveRequests      LeaveRequest[]
+  salaryAdvances     SalaryAdvance[]
+  payrollItems       PayrollItem[]
 
   @@index([fullName])
   @@index([status])
@@ -528,4 +530,79 @@ model LeaveRequest {
   @@index([status])
   @@index([startDate])
   @@map("leave_requests")
+}
+
+model SalaryAdvance {
+  id               String   @id @default(uuid())
+  advanceNumber    String   @unique // e.g. ADV-1001
+  employeeId       String
+  employee         Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  amount           Float
+  installments     Int      @default(1)
+  monthlyDeduction Float
+  remainingBalance Float
+  issueDate        DateTime @default(now())
+  reason           String?
+  status           String   @default("ACTIVE") // ACTIVE, SETTLED, CANCELLED
+  approvedBy       String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([employeeId])
+  @@index([status])
+  @@map("salary_advances")
+}
+
+model PayrollRun {
+  id                   String        @id @default(uuid())
+  payrollNumber        String        @unique // e.g. PAY-2026-12
+  month                Int
+  year                 Int
+  status               String        @default("DRAFT") // DRAFT, APPROVED, PAID
+  totalGross           Float         @default(0.0)
+  totalDeductions      Float         @default(0.0)
+  totalNet             Float         @default(0.0)
+  totalEmployerPension Float         @default(0.0)
+  generatedBy          String?
+  approvedBy           String?
+  paidAt               DateTime?
+  notes                String?
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  items                PayrollItem[]
+
+  @@unique([month, year])
+  @@map("payroll_runs")
+}
+
+model PayrollItem {
+  id               String     @id @default(uuid())
+  payrollRunId     String
+  payrollRun       PayrollRun @relation(fields: [payrollRunId], references: [id], onDelete: Cascade)
+  employeeId       String
+  employee         Employee   @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  baseSalary       Float      @default(0.0)
+  allowances       Float      @default(0.0)
+  overtimePay      Float      @default(0.0)
+  commissionPay    Float      @default(0.0)
+  bonusPay         Float      @default(0.0)
+  grossPay         Float      @default(0.0)
+  incomeTax        Float      @default(0.0)
+  employeePension  Float      @default(0.0)
+  employerPension  Float      @default(0.0)
+  advanceDeduction Float      @default(0.0)
+  absenceDeduction Float      @default(0.0)
+  otherDeductions  Float      @default(0.0)
+  totalDeductions  Float      @default(0.0)
+  netPay           Float      @default(0.0)
+  workedDays       Float      @default(26.0)
+  absentDays       Float      @default(0.0)
+  overtimeHours    Float      @default(0.0)
+  notes            String?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  @@unique([payrollRunId, employeeId])
+  @@map("payroll_items")
 }

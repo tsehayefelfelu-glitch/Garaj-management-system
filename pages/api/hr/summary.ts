@@ -13,24 +13,33 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse) => 
     const todayDate = normalizeDateOnly(now.toISOString().slice(0, 10));
     const in30Days = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
 
-    const [employees, departments, shifts, todayAttendance, pendingLeaveCount] = await Promise.all([
-      prisma.employee.findMany({
-        include: { department: { select: { id: true, name: true } } },
-        orderBy: { fullName: 'asc' },
-      }),
-      prisma.department.findMany({
-        include: { _count: { select: { employees: true } } },
-        orderBy: { name: 'asc' },
-      }),
-      prisma.workShift.count(),
-      prisma.attendanceRecord.findMany({
-        where: { date: todayDate },
-        select: { status: true },
-      }),
-      prisma.leaveRequest.count({
-        where: { status: 'PENDING' },
-      }),
-    ]);
+    const [employees, departments, shifts, todayAttendance, pendingLeaveCount, activeAdvances, latestPayroll] =
+      await Promise.all([
+        prisma.employee.findMany({
+          include: { department: { select: { id: true, name: true } } },
+          orderBy: { fullName: 'asc' },
+        }),
+        prisma.department.findMany({
+          include: { _count: { select: { employees: true } } },
+          orderBy: { name: 'asc' },
+        }),
+        prisma.workShift.count(),
+        prisma.attendanceRecord.findMany({
+          where: { date: todayDate },
+          select: { status: true },
+        }),
+        prisma.leaveRequest.count({
+          where: { status: 'PENDING' },
+        }),
+        prisma.salaryAdvance.findMany({
+          where: { status: 'ACTIVE', remainingBalance: { gt: 0 } },
+          select: { remainingBalance: true },
+        }),
+        prisma.payrollRun.findFirst({
+          orderBy: [{ year: 'desc' }, { month: 'desc' }],
+          select: { id: true, payrollNumber: true, status: true, totalNet: true },
+        }),
+      ]);
 
     const activeEmployees = employees.filter((e) => e.status === 'ACTIVE');
     const onLeaveCount = employees.filter((e) => e.status === 'ON_LEAVE').length;
@@ -78,6 +87,9 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse) => 
       onLeaveToday: countAtt('ON_LEAVE'),
       attendanceMarkedToday: todayAttendance.length,
       pendingLeaveCount,
+      activeAdvancesCount: activeAdvances.length,
+      activeAdvancesBalance: activeAdvances.reduce((s, a) => s + a.remainingBalance, 0),
+      latestPayroll,
       departmentBreakdown: departments.map((d) => ({
         id: d.id,
         name: d.name,

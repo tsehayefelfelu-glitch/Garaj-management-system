@@ -116,3 +116,10 @@ export async function getNextLeaveNumber(): Promise<string> {
     return rows.map((r) => r.requestNumber);
   });
 }
+
+export async function getNextAdvanceNumber(): Promise<string> {
+  return getNextPrefixedNumber('ADV', 1000, async () => {
+    const rows = await prisma.salaryAdvance.findMany({ select: { advanceNumber: true } });
+    return rows.map((r) => r.advanceNumber);
+  });
+}

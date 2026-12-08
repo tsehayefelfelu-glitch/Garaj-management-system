@@ -210,6 +210,18 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen }) => {
                 <span>Leave Requests</span>
               </Link>
             </li>
+            <li className={`sidebar-item ${isActive('/hr/advances') ? 'active' : ''}`}>
+              <Link href="/hr/advances">
+                <i className="bi bi-wallet2"></i>
+                <span>Advances &amp; Loans</span>
+              </Link>
+            </li>
+            <li className={`sidebar-item ${isActive('/hr/payroll') ? 'active' : ''}`}>
+              <Link href="/hr/payroll">
+                <i className="bi bi-cash-coin"></i>
+                <span>Payroll</span>
+              </Link>
+            </li>
             <li className={`sidebar-item ${isActive('/hr/departments') ? 'active' : ''}`}>
               <Link href="/hr/departments">
                 <i className="bi bi-diagram-3"></i>
