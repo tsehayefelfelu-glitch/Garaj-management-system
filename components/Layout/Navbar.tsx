@@ -156,9 +156,11 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar }) => {
       <header className="topbar-wrapper">
         <div className="d-flex align-items-center gap-3">
           <button
-            className="btn btn-sm btn-outline-secondary d-md-none"
+            type="button"
+            className="btn btn-sm btn-outline-secondary"
             onClick={onToggleSidebar}
             aria-label="Toggle Sidebar"
+            title="Toggle Menu"
           >
             <i className="bi bi-list fs-5"></i>
           </button>

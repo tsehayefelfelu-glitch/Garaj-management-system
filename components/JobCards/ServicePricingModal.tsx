@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useToast } from '@/context/ToastContext';
 import SearchableSelect from '@/components/Shared/SearchableSelect';
+import NumberInput from '@/components/Shared/NumberInput';
 
 export interface PricedServiceItem {
   id?: string;
@@ -165,14 +166,14 @@ export const ServicePricingModal: React.FC<ServicePricingModalProps> = ({
                         <td className="text-muted small">{s.category || '-'}</td>
                         <td className="fw-medium text-dark">{s.description}</td>
                         <td>
-                          <input
-                            type="number"
+                          <NumberInput
                             min={0}
                             step="any"
+                            allowDecimal
                             className="form-control form-control-sm"
                             disabled={hideLinePrices}
                             value={hideLinePrices ? 0 : s.cost}
-                            onChange={(e) => handleUpdateCost(idx, parseFloat(e.target.value) || 0)}
+                            onValueChange={(val) => handleUpdateCost(idx, Math.max(0, val))}
                           />
                         </td>
                         <td>
@@ -222,14 +223,14 @@ export const ServicePricingModal: React.FC<ServicePricingModalProps> = ({
 
               <div className="col-6 col-md-3">
                 <label className="form-label small fw-bold text-dark mb-1">Labour Cost</label>
-                <input
-                  type="number"
+                <NumberInput
                   min={0}
                   step="any"
+                  allowDecimal
                   className="form-control form-control-sm"
                   disabled={hideLinePrices}
                   value={hideLinePrices ? 0 : labourCost}
-                  onChange={(e) => setLabourCost(parseFloat(e.target.value) || 0)}
+                  onValueChange={(val) => setLabourCost(Math.max(0, val))}
                 />
               </div>
 

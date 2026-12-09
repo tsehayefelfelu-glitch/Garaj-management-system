@@ -5,6 +5,7 @@ import axios from 'axios';
 import { useToast } from '@/context/ToastContext';
 import SearchableSelect from '@/components/Shared/SearchableSelect';
 import PartRequisitionModal, { RequisitionPartItem } from '@/components/Shared/PartRequisitionModal';
+import NumberInput from '@/components/Shared/NumberInput';
 import {
   PRICING_OPTIONS,
   getPricingOptionMeta,
@@ -473,12 +474,11 @@ export default function NewProformaPage() {
                     Delivery days
                   </label>
                   <div className="col-8">
-                    <input
-                      type="number"
+                    <NumberInput
                       min={0}
                       className="form-control form-control-sm bg-white"
                       value={deliveryDays}
-                      onChange={(e) => setDeliveryDays(parseInt(e.target.value, 10) || 0)}
+                      onValueChange={(val) => setDeliveryDays(Math.max(0, val))}
                     />
                   </div>
                 </div>
@@ -575,16 +575,14 @@ export default function NewProformaPage() {
                       <td className="text-muted small">{srv.category || '-'}</td>
                       <td className="fw-medium text-dark">{srv.description}</td>
                       <td>
-                        <input
-                          type="number"
+                        <NumberInput
                           min={0}
                           step="any"
+                          allowDecimal
                           className="form-control form-control-sm bg-white"
                           disabled={pricingMeta.aggregateServices}
                           value={pricingMeta.aggregateServices ? 0 : srv.cost}
-                          onChange={(e) =>
-                            handleUpdateServiceCost(idx, parseFloat(e.target.value) || 0)
-                          }
+                          onValueChange={(val) => handleUpdateServiceCost(idx, Math.max(0, val))}
                         />
                       </td>
                       <td>
@@ -633,14 +631,14 @@ export default function NewProformaPage() {
 
               <div className="col-6 col-md-3">
                 <label className="form-label small fw-bold text-dark mb-1">Labour Cost</label>
-                <input
-                  type="number"
+                <NumberInput
                   min={0}
                   step="any"
+                  allowDecimal
                   className="form-control form-control-sm bg-white"
                   disabled={pricingMeta.aggregateServices}
                   value={pricingMeta.aggregateServices ? 0 : serviceLabourCost}
-                  onChange={(e) => setServiceLabourCost(parseFloat(e.target.value) || 0)}
+                  onValueChange={(val) => setServiceLabourCost(Math.max(0, val))}
                 />
               </div>
 
@@ -663,13 +661,13 @@ export default function NewProformaPage() {
                     <label className="form-label small fw-bold text-primary mb-1">
                       Total Amount for Services &amp; Parts (ETB)
                     </label>
-                    <input
-                      type="number"
+                    <NumberInput
                       min={0}
                       step="any"
+                      allowDecimal
                       className="form-control form-control-sm"
                       value={aggregateCombinedTotal}
-                      onChange={(e) => setAggregateCombinedTotal(parseFloat(e.target.value) || 0)}
+                      onValueChange={(val) => setAggregateCombinedTotal(Math.max(0, val))}
                     />
                   </div>
                 ) : (
@@ -679,15 +677,13 @@ export default function NewProformaPage() {
                         <label className="form-label small fw-bold text-primary mb-1">
                           Aggregate Services / Labour Total (ETB)
                         </label>
-                        <input
-                          type="number"
+                        <NumberInput
                           min={0}
                           step="any"
+                          allowDecimal
                           className="form-control form-control-sm"
                           value={aggregateServicesTotal}
-                          onChange={(e) =>
-                            setAggregateServicesTotal(parseFloat(e.target.value) || 0)
-                          }
+                          onValueChange={(val) => setAggregateServicesTotal(Math.max(0, val))}
                         />
                       </div>
                     )}
@@ -696,15 +692,13 @@ export default function NewProformaPage() {
                         <label className="form-label small fw-bold text-primary mb-1">
                           Aggregate Parts Total (ETB)
                         </label>
-                        <input
-                          type="number"
+                        <NumberInput
                           min={0}
                           step="any"
+                          allowDecimal
                           className="form-control form-control-sm"
                           value={aggregatePartsTotal}
-                          onChange={(e) =>
-                            setAggregatePartsTotal(parseFloat(e.target.value) || 0)
-                          }
+                          onValueChange={(val) => setAggregatePartsTotal(Math.max(0, val))}
                         />
                       </div>
                     )}

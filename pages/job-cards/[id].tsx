@@ -8,6 +8,7 @@ import { useToast, confirmModal } from '@/context/ToastContext';
 import ConditionsModal from '@/components/JobCards/ConditionsModal';
 import ServicePricingModal, { PricedServiceItem } from '@/components/JobCards/ServicePricingModal';
 import PartRequisitionModal, { RequisitionPartItem } from '@/components/Shared/PartRequisitionModal';
+import NumberInput from '@/components/Shared/NumberInput';
 import {
   PRICING_OPTIONS,
   getPricingOptionMeta,
@@ -648,13 +649,13 @@ export default function JobCardDetailPage() {
                     <label className="form-label small fw-bold text-primary mb-1">
                       Total Price (Services &amp; Parts) ETB
                     </label>
-                    <input
-                      type="number"
+                    <NumberInput
                       min={0}
                       step="any"
+                      allowDecimal
                       className="form-control form-control-sm"
                       value={aggregateCombinedTotal}
-                      onChange={(e) => setAggregateCombinedTotal(parseFloat(e.target.value) || 0)}
+                      onValueChange={(val) => setAggregateCombinedTotal(Math.max(0, val))}
                     />
                   </div>
                 ) : (
@@ -664,13 +665,13 @@ export default function JobCardDetailPage() {
                         <label className="form-label small fw-bold text-primary mb-1">
                           Aggregate Services Cost (ETB)
                         </label>
-                        <input
-                          type="number"
+                        <NumberInput
                           min={0}
                           step="any"
+                          allowDecimal
                           className="form-control form-control-sm"
                           value={aggregateServicesTotal}
-                          onChange={(e) => setAggregateServicesTotal(parseFloat(e.target.value) || 0)}
+                          onValueChange={(val) => setAggregateServicesTotal(Math.max(0, val))}
                         />
                       </div>
                     )}
@@ -679,13 +680,13 @@ export default function JobCardDetailPage() {
                         <label className="form-label small fw-bold text-primary mb-1">
                           Aggregate Parts Price (ETB)
                         </label>
-                        <input
-                          type="number"
+                        <NumberInput
                           min={0}
                           step="any"
+                          allowDecimal
                           className="form-control form-control-sm"
                           value={aggregatePartsTotal}
-                          onChange={(e) => setAggregatePartsTotal(parseFloat(e.target.value) || 0)}
+                          onValueChange={(val) => setAggregatePartsTotal(Math.max(0, val))}
                         />
                       </div>
                     )}

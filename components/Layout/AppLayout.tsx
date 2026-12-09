@@ -10,8 +10,17 @@ interface AppLayoutProps {
 
 export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const { user, loading } = useAuth();
   const router = useRouter();
+
+  const handleToggleSidebar = () => {
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      setSidebarOpen((open) => !open);
+    } else {
+      setSidebarCollapsed((collapsed) => !collapsed);
+    }
+  };
 
   // If on login page or print pages, don't wrap with sidebar/navbar
   const isPlainPage = router.pathname === '/login' || router.pathname.includes('/print');
@@ -40,10 +49,10 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
   }
 
   return (
-    <div className="d-flex">
+    <div className={`d-flex app-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
       <Sidebar isOpen={sidebarOpen} />
       <div className="main-wrapper flex-grow-1">
-        <Navbar onToggleSidebar={() => setSidebarOpen(!sidebarOpen)} />
+        <Navbar onToggleSidebar={handleToggleSidebar} />
         <main className="content-body">{children}</main>
         <footer className="px-4 py-3 bg-white border-top small text-secondary d-flex justify-content-between align-items-center no-print">
           <span>

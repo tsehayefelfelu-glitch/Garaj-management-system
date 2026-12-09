@@ -100,15 +100,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen }) => {
           </>
         )}
 
-        {showCredits && (
-          <li className={`sidebar-item ${isActive('/customer-credits') ? 'active' : ''}`}>
-            <Link href="/customer-credits">
-              <i className="bi bi-wallet2"></i>
-              <span>Customer Credits</span>
-            </Link>
-          </li>
-        )}
-
         {showProforma && (
           <li className={`sidebar-item ${isActive('/proforma') ? 'active' : ''}`}>
             <Link href="/proforma/active">
@@ -226,21 +217,33 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen }) => {
           </>
         )}
 
-        {showFinance && (
+        {(showFinance || showCredits) && (
           <>
             <li className="sidebar-header">FINANCE</li>
-            <li className={`sidebar-item ${isActive('/finance/payroll') ? 'active' : ''}`}>
-              <Link href="/finance/payroll">
-                <i className="bi bi-cash-coin"></i>
-                <span>Payroll</span>
-              </Link>
-            </li>
-            <li className={`sidebar-item ${isActive('/finance/advances') ? 'active' : ''}`}>
-              <Link href="/finance/advances">
-                <i className="bi bi-wallet2"></i>
-                <span>Advances &amp; Loans</span>
-              </Link>
-            </li>
+            {showFinance && (
+              <>
+                <li className={`sidebar-item ${isActive('/finance/payroll') ? 'active' : ''}`}>
+                  <Link href="/finance/payroll">
+                    <i className="bi bi-cash-coin"></i>
+                    <span>Payroll</span>
+                  </Link>
+                </li>
+                <li className={`sidebar-item ${isActive('/finance/advances') ? 'active' : ''}`}>
+                  <Link href="/finance/advances">
+                    <i className="bi bi-wallet2"></i>
+                    <span>Advances &amp; Loans</span>
+                  </Link>
+                </li>
+              </>
+            )}
+            {showCredits && (
+              <li className={`sidebar-item ${isActive('/customer-credits') ? 'active' : ''}`}>
+                <Link href="/customer-credits">
+                  <i className="bi bi-credit-card-2-back"></i>
+                  <span>Customer Credits</span>
+                </Link>
+              </li>
+            )}
           </>
         )}
 

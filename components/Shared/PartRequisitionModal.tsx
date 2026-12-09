@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useToast } from '@/context/ToastContext';
 import SearchableSelect from './SearchableSelect';
+import NumberInput from './NumberInput';
 
 export interface RequisitionPartItem {
   partId?: string | null;
@@ -184,26 +185,26 @@ export const PartRequisitionModal: React.FC<PartRequisitionModalProps> = ({
                           {p.partNumber ? <small className="text-muted ms-1">({p.partNumber})</small> : null}
                         </td>
                         <td>
-                          <input
-                            type="number"
+                          <NumberInput
                             min={1}
+                            fallbackValue={1}
                             className="form-control form-control-sm"
                             value={p.quantity}
-                            onChange={(e) =>
-                              handleUpdateLine(idx, parseInt(e.target.value, 10) || 1, p.unitPrice)
+                            onValueChange={(val) =>
+                              handleUpdateLine(idx, Math.max(1, val), p.unitPrice)
                             }
                           />
                         </td>
                         <td>
-                          <input
-                            type="number"
+                          <NumberInput
                             min={0}
                             step="any"
+                            allowDecimal
                             className="form-control form-control-sm"
                             disabled={hideLinePrices}
                             value={hideLinePrices ? 0 : p.unitPrice}
-                            onChange={(e) =>
-                              handleUpdateLine(idx, p.quantity, parseFloat(e.target.value) || 0)
+                            onValueChange={(val) =>
+                              handleUpdateLine(idx, p.quantity, Math.max(0, val))
                             }
                           />
                         </td>
@@ -256,25 +257,25 @@ export const PartRequisitionModal: React.FC<PartRequisitionModalProps> = ({
 
               <div className="col-6 col-md-2">
                 <label className="form-label small fw-bold text-dark mb-1">Quantity</label>
-                <input
-                  type="number"
+                <NumberInput
                   min={1}
+                  fallbackValue={1}
                   className="form-control form-control-sm"
                   value={qty}
-                  onChange={(e) => setQty(parseInt(e.target.value, 10) || 1)}
+                  onValueChange={(val) => setQty(Math.max(1, val))}
                 />
               </div>
 
               <div className="col-6 col-md-3">
                 <label className="form-label small fw-bold text-dark mb-1">Unit Price</label>
-                <input
-                  type="number"
+                <NumberInput
                   min={0}
                   step="any"
+                  allowDecimal
                   className="form-control form-control-sm"
                   disabled={hideLinePrices}
                   value={hideLinePrices ? 0 : unitPrice}
-                  onChange={(e) => setUnitPrice(parseFloat(e.target.value) || 0)}
+                  onValueChange={(val) => setUnitPrice(Math.max(0, val))}
                 />
               </div>
 

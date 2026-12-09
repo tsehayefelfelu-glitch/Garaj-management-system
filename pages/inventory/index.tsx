@@ -3,6 +3,7 @@ import Head from 'next/head';
 import Link from 'next/link';
 import axios from 'axios';
 import { useToast, confirmModal } from '@/context/ToastContext';
+import NumberInput from '@/components/Shared/NumberInput';
 
 export default function InventoryPage() {
   const { toast } = useToast();
@@ -393,11 +394,11 @@ export default function InventoryPage() {
 
                     <div className="col-6 col-md-6">
                       <label className="form-label small fw-semibold">Initial Quantity</label>
-                      <input
-                        type="number"
+                      <NumberInput
+                        min={0}
                         className="form-control form-control-sm"
                         value={quantity}
-                        onChange={(e) => setQuantity(parseInt(e.target.value, 10) || 0)}
+                        onValueChange={(val) => setQuantity(Math.max(0, val))}
                       />
                     </div>
 
@@ -417,32 +418,37 @@ export default function InventoryPage() {
 
                     <div className="col-6 col-md-6">
                       <label className="form-label small fw-semibold">Buying Price (ETB)</label>
-                      <input
-                        type="number"
+                      <NumberInput
+                        min={0}
+                        step="0.01"
+                        allowDecimal
                         className="form-control form-control-sm"
                         value={buyingPrice}
-                        onChange={(e) => setBuyingPrice(parseFloat(e.target.value) || 0)}
+                        onValueChange={(val) => setBuyingPrice(Math.max(0, val))}
                       />
                     </div>
 
                     <div className="col-6 col-md-6">
                       <label className="form-label small fw-semibold">Selling Price (ETB) *</label>
-                      <input
-                        type="number"
+                      <NumberInput
+                        min={0}
+                        step="0.01"
+                        allowDecimal
                         className="form-control form-control-sm"
                         value={sellingPrice}
-                        onChange={(e) => setSellingPrice(parseFloat(e.target.value) || 0)}
+                        onValueChange={(val) => setSellingPrice(Math.max(0, val))}
                         required
                       />
                     </div>
 
                     <div className="col-12">
                       <label className="form-label small fw-semibold">Low Stock Alert Limit</label>
-                      <input
-                        type="number"
+                      <NumberInput
+                        min={0}
+                        fallbackValue={5}
                         className="form-control form-control-sm"
                         value={lowStockAlert}
-                        onChange={(e) => setLowStockAlert(parseInt(e.target.value, 10) || 5)}
+                        onValueChange={(val) => setLowStockAlert(Math.max(0, val))}
                       />
                       <small className="text-muted">Will trigger an alert when stock reaches or drops below this number.</small>
                     </div>
@@ -515,20 +521,24 @@ export default function InventoryPage() {
                   <div className="row g-2 mb-3">
                     <div className="col-6">
                       <label className="form-label small fw-semibold">Buying Price (ETB)</label>
-                      <input
-                        type="number"
+                      <NumberInput
+                        min={0}
+                        step="0.01"
+                        allowDecimal
                         className="form-control form-control-sm"
-                        value={editingPart.buyingPrice}
-                        onChange={(e) => setEditingPart({ ...editingPart, buyingPrice: e.target.value })}
+                        value={Number(editingPart.buyingPrice) || 0}
+                        onValueChange={(val) => setEditingPart({ ...editingPart, buyingPrice: Math.max(0, val) })}
                       />
                     </div>
                     <div className="col-6">
                       <label className="form-label small fw-semibold">Selling Price (ETB)</label>
-                      <input
-                        type="number"
+                      <NumberInput
+                        min={0}
+                        step="0.01"
+                        allowDecimal
                         className="form-control form-control-sm"
-                        value={editingPart.sellingPrice}
-                        onChange={(e) => setEditingPart({ ...editingPart, sellingPrice: e.target.value })}
+                        value={Number(editingPart.sellingPrice) || 0}
+                        onValueChange={(val) => setEditingPart({ ...editingPart, sellingPrice: Math.max(0, val) })}
                         required
                       />
                     </div>
@@ -536,11 +546,12 @@ export default function InventoryPage() {
 
                   <div className="mb-3">
                     <label className="form-label small fw-semibold">Low Stock Alert Limit</label>
-                    <input
-                      type="number"
+                    <NumberInput
+                      min={0}
+                      fallbackValue={5}
                       className="form-control form-control-sm"
-                      value={editingPart.lowStockAlert}
-                      onChange={(e) => setEditingPart({ ...editingPart, lowStockAlert: e.target.value })}
+                      value={Number(editingPart.lowStockAlert) || 0}
+                      onValueChange={(val) => setEditingPart({ ...editingPart, lowStockAlert: Math.max(0, val) })}
                     />
                   </div>
                 </div>
@@ -572,7 +583,7 @@ export default function InventoryPage() {
                   <div className="fw-semibold mb-1">{returningPart.partNumber} — {returningPart.name}</div>
                   <div className="small text-muted mb-3">Available in Front Inventory: {returningPart.quantity} {returningPart.unit}</div>
                   <label className="form-label small fw-semibold">Quantity</label>
-                  <input type="number" min={1} max={returningPart.quantity} className="form-control mb-3" value={returnQuantity} onChange={(e) => setReturnQuantity(Number(e.target.value))} required />
+                  <NumberInput min={1} max={returningPart.quantity} fallbackValue={1} className="form-control mb-3" value={returnQuantity} onValueChange={(val) => setReturnQuantity(Math.max(1, val))} required />
                   <label className="form-label small fw-semibold">Notes</label>
                   <textarea className="form-control" value={returnNotes} onChange={(e) => setReturnNotes(e.target.value)} />
                 </div>
