@@ -100,12 +100,6 @@ export default function HrOverviewPage() {
             <Link href="/hr/leave" className="btn btn-outline-warning btn-sm">
               <i className="bi bi-calendar2-minus me-1"></i> Leave Requests
             </Link>
-            <Link href="/hr/advances" className="btn btn-outline-secondary btn-sm">
-              <i className="bi bi-wallet2 me-1"></i> Advances
-            </Link>
-            <Link href="/hr/payroll" className="btn btn-outline-primary btn-sm">
-              <i className="bi bi-cash-coin me-1"></i> Payroll
-            </Link>
             <Link href="/hr/disciplinary" className="btn btn-outline-secondary btn-sm">
               <i className="bi bi-folder-check me-1"></i> Docs &amp; Disciplinary
             </Link>

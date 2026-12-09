@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Head from 'next/head';
 import axios from 'axios';
 import { confirmModal, useToast } from '@/context/ToastContext';
+import NumberInput from '@/components/Shared/NumberInput';
 
 interface WarehouseItem {
   id: string;
@@ -299,13 +300,25 @@ export default function WarehousePage() {
                 ['quantity', editing ? 'Current Quantity' : 'Quantity to Add', 'number'], ['unit', 'Unit', 'text'], ['buyingPrice', 'Buying Price', 'number'],
                 ['sellingPrice', 'Selling Price', 'number'], ['lowStockAlert', 'Low Stock Alert', 'number'], ['location', 'Shelf / Rack', 'text'],
               ] as const).map(([field, label, type]) => (
-                <div className="col-md-4" key={field}><label className="form-label small">{label}</label><input
-                  type={type} min={type === 'number' ? 0 : undefined} step={field.includes('Price') ? '0.01' : undefined}
-                  className="form-control form-control-sm" value={itemForm[field] as string | number}
-                  onChange={(event) => setItemForm((current) => ({ ...current, [field]: type === 'number' ? Number(event.target.value) : event.target.value }))}
-                  required={field === 'partNumber' || field === 'name'}
-                  disabled={editing !== null && (field === 'partNumber' || field === 'quantity')}
-                /></div>
+                <div className="col-md-4" key={field}><label className="form-label small">{label}</label>{type === 'number' ? (
+                  <NumberInput
+                    min={0}
+                    step={field.includes('Price') ? '0.01' : undefined}
+                    allowDecimal={field.includes('Price')}
+                    className="form-control form-control-sm"
+                    value={itemForm[field] as number}
+                    onValueChange={(val) => setItemForm((current) => ({ ...current, [field]: Math.max(0, val) }))}
+                    disabled={editing !== null && field === 'quantity'}
+                  />
+                ) : (
+                  <input
+                    type={type}
+                    className="form-control form-control-sm" value={itemForm[field] as string}
+                    onChange={(event) => setItemForm((current) => ({ ...current, [field]: event.target.value }))}
+                    required={field === 'partNumber' || field === 'name'}
+                    disabled={editing !== null && field === 'partNumber'}
+                  />
+                )}</div>
               ))}
               <div className="col-12"><label className="form-label small">Notes</label><textarea className="form-control form-control-sm" value={itemForm.notes} onChange={(e) => setItemForm((current) => ({ ...current, notes: e.target.value }))} /></div>
               {editing && <div className="col-12"><label className="form-label small">Adjust Stock (+/-)</label><input type="number" className="form-control form-control-sm" placeholder="Leave blank to keep current quantity" onChange={(e) => setItemForm((current) => ({ ...current, quantity: editing.quantity + (Number(e.target.value) || 0) }))} /></div>}
@@ -321,7 +334,7 @@ export default function WarehousePage() {
             <div className="modal-header"><h5 className="modal-title">Transfer to Front Inventory</h5><button type="button" className="btn-close" onClick={() => setTransferItem(null)}></button></div>
             <div className="modal-body">
               <div className="mb-3"><strong>{transferItem.partNumber} — {transferItem.name}</strong><div className="small text-muted">Available: {transferItem.quantity} {transferItem.unit}</div></div>
-              <label className="form-label">Quantity</label><input type="number" min={1} max={transferItem.quantity} className="form-control mb-3" value={transferQuantity} onChange={(e) => setTransferQuantity(Number(e.target.value))} required />
+              <label className="form-label">Quantity</label><NumberInput min={1} max={transferItem.quantity} fallbackValue={1} className="form-control mb-3" value={transferQuantity} onValueChange={(val) => setTransferQuantity(Math.max(1, val))} required />
               <label className="form-label">Notes</label><textarea className="form-control" value={transferNotes} onChange={(e) => setTransferNotes(e.target.value)} />
             </div>
             <div className="modal-footer"><button type="button" className="btn btn-secondary btn-sm" onClick={() => setTransferItem(null)}>Cancel</button><button className="btn btn-primary btn-sm" disabled={saving || transferQuantity > transferItem.quantity}>{saving ? 'Transferring...' : 'Transfer Stock'}</button></div>

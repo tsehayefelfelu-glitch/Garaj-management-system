@@ -134,13 +134,13 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
           )
         );
 
-        const allowances = round2(
-          emp.transportAllowance + emp.housingAllowance + emp.otherAllowance
-        );
-
         const calc = calculatePayrollLine({
           baseSalary: emp.baseSalary,
-          allowances,
+          taxableTransport: emp.transportAllowance,
+          telephoneAllowance: emp.telephoneAllowance,
+          housingAllowance: emp.housingAllowance,
+          otherTaxableAllowance: emp.otherAllowance,
+          nonTaxableTransport: emp.nonTaxableTransportAllowance,
           overtimePay,
           commissionPay,
           bonusPay: 0,
@@ -155,10 +155,16 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
         return {
           employeeId: emp.id,
           baseSalary: emp.baseSalary,
-          allowances,
+          taxableTransport: emp.transportAllowance,
+          telephoneAllowance: emp.telephoneAllowance,
+          housingAllowance: emp.housingAllowance,
+          otherTaxableAllowance: emp.otherAllowance,
+          allowances: calc.allowances,
           overtimePay,
           commissionPay,
           bonusPay: 0,
+          totalTaxable: calc.totalTaxable,
+          nonTaxableTransport: emp.nonTaxableTransportAllowance,
           grossPay: calc.grossPay,
           incomeTax: calc.incomeTax,
           employeePension: calc.employeePension,
@@ -183,6 +189,7 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
         const run = await tx.payrollRun.create({
           data: {
             payrollNumber,
+            periodLabel: parseOptionalString(req.body?.periodLabel),
             month,
             year,
             status: 'DRAFT',
@@ -191,6 +198,8 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
             totalNet,
             totalEmployerPension,
             generatedBy: user.fullName,
+            preparedByName: parseOptionalString(req.body?.preparedByName) || user.fullName,
+            approvedByName: parseOptionalString(req.body?.approvedByName),
             notes: parseOptionalString(req.body?.notes),
             items: { create: itemRows },
           },

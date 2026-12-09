@@ -439,19 +439,22 @@ model Employee {
   tinNumber          String?
   pensionNumber      String?
 
-  jobTitle           String
-  employmentType     String      @default("PERMANENT") // PERMANENT, CONTRACT, DAILY_WORKER, INTERN
-  status             String      @default("ACTIVE")    // ACTIVE, ON_LEAVE, SUSPENDED, TERMINATED
-  hireDate           DateTime    @default(now())
-  probationEndDate   DateTime?
-  contractEndDate    DateTime?
-  terminationDate    DateTime?
+  jobTitle                     String
+  employeeGroup                String      @default("WORKSHOP") // WORKSHOP, OFFICE
+  employmentType               String      @default("PERMANENT") // PERMANENT, CONTRACT, DAILY_WORKER, INTERN
+  status                       String      @default("ACTIVE")    // ACTIVE, ON_LEAVE, SUSPENDED, TERMINATED
+  hireDate                     DateTime    @default(now())
+  probationEndDate             DateTime?
+  contractEndDate              DateTime?
+  terminationDate              DateTime?
 
-  baseSalary         Float       @default(0.0)
-  transportAllowance Float       @default(0.0)
-  housingAllowance   Float       @default(0.0)
-  otherAllowance     Float       @default(0.0)
-  commissionRate     Float       @default(0.0)
+  baseSalary                   Float       @default(0.0)
+  transportAllowance           Float       @default(0.0) // Taxable transport allowance
+  telephoneAllowance           Float       @default(0.0)
+  housingAllowance             Float       @default(0.0)
+  otherAllowance               Float       @default(0.0) // Other taxable allowances
+  nonTaxableTransportAllowance Float       @default(600.0)
+  commissionRate               Float       @default(0.0)
   taxExempt          Boolean     @default(false)
   pensionExempt      Boolean     @default(false)
 
@@ -558,6 +561,7 @@ model SalaryAdvance {
 model PayrollRun {
   id                   String        @id @default(uuid())
   payrollNumber        String        @unique // e.g. PAY-2026-12
+  periodLabel          String?       // e.g. NEHASE 2018
   month                Int
   year                 Int
   status               String        @default("DRAFT") // DRAFT, APPROVED, PAID
@@ -566,7 +570,9 @@ model PayrollRun {
   totalNet             Float         @default(0.0)
   totalEmployerPension Float         @default(0.0)
   generatedBy          String?
+  preparedByName       String?
   approvedBy           String?
+  approvedByName       String?
   paidAt               DateTime?
   notes                String?
   createdAt            DateTime      @default(now())
@@ -579,17 +585,23 @@ model PayrollRun {
 }
 
 model PayrollItem {
-  id               String     @id @default(uuid())
-  payrollRunId     String
-  payrollRun       PayrollRun @relation(fields: [payrollRunId], references: [id], onDelete: Cascade)
-  employeeId       String
-  employee         Employee   @relation(fields: [employeeId], references: [id], onDelete: Restrict)
-  baseSalary       Float      @default(0.0)
-  allowances       Float      @default(0.0)
-  overtimePay      Float      @default(0.0)
-  commissionPay    Float      @default(0.0)
-  bonusPay         Float      @default(0.0)
-  grossPay         Float      @default(0.0)
+  id                    String     @id @default(uuid())
+  payrollRunId          String
+  payrollRun            PayrollRun @relation(fields: [payrollRunId], references: [id], onDelete: Cascade)
+  employeeId            String
+  employee              Employee   @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  baseSalary            Float      @default(0.0)
+  taxableTransport      Float      @default(0.0)
+  telephoneAllowance    Float      @default(0.0)
+  housingAllowance      Float      @default(0.0)
+  otherTaxableAllowance Float      @default(0.0)
+  allowances            Float      @default(0.0)
+  overtimePay           Float      @default(0.0)
+  commissionPay         Float      @default(0.0)
+  bonusPay              Float      @default(0.0)
+  totalTaxable          Float      @default(0.0)
+  nonTaxableTransport   Float      @default(600.0)
+  grossPay              Float      @default(0.0)
   incomeTax        Float      @default(0.0)
   employeePension  Float      @default(0.0)
   employerPension  Float      @default(0.0)

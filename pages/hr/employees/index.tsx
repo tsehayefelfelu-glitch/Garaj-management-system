@@ -22,6 +22,7 @@ interface Employee {
   tinNumber?: string | null;
   pensionNumber?: string | null;
   jobTitle: string;
+  employeeGroup: string;
   employmentType: string;
   status: string;
   hireDate: string;
@@ -30,8 +31,10 @@ interface Employee {
   terminationDate?: string | null;
   baseSalary: number;
   transportAllowance: number;
+  telephoneAllowance: number;
   housingAllowance: number;
   otherAllowance: number;
+  nonTaxableTransportAllowance: number;
   commissionRate: number;
   taxExempt: boolean;
   pensionExempt: boolean;
@@ -61,6 +64,7 @@ const blankForm = () => ({
   shiftId: '',
   userId: '',
   jobTitle: '',
+  employeeGroup: 'WORKSHOP',
   employmentType: 'PERMANENT',
   status: 'ACTIVE',
   hireDate: new Date().toISOString().slice(0, 10),
@@ -69,8 +73,10 @@ const blankForm = () => ({
   terminationDate: '',
   baseSalary: 0,
   transportAllowance: 0,
+  telephoneAllowance: 0,
   housingAllowance: 0,
   otherAllowance: 0,
+  nonTaxableTransportAllowance: 600,
   commissionRate: 0,
   taxExempt: false,
   pensionExempt: false,
@@ -166,6 +172,7 @@ export default function HrEmployeesPage() {
       shiftId: emp.shiftId || '',
       userId: emp.userId || '',
       jobTitle: emp.jobTitle,
+      employeeGroup: emp.employeeGroup || 'WORKSHOP',
       employmentType: emp.employmentType,
       status: emp.status,
       hireDate: toDateInput(emp.hireDate),
@@ -174,8 +181,10 @@ export default function HrEmployeesPage() {
       terminationDate: toDateInput(emp.terminationDate),
       baseSalary: emp.baseSalary,
       transportAllowance: emp.transportAllowance,
+      telephoneAllowance: emp.telephoneAllowance ?? 0,
       housingAllowance: emp.housingAllowance,
       otherAllowance: emp.otherAllowance,
+      nonTaxableTransportAllowance: emp.nonTaxableTransportAllowance ?? 600,
       commissionRate: emp.commissionRate,
       taxExempt: emp.taxExempt,
       pensionExempt: emp.pensionExempt,
@@ -385,8 +394,12 @@ export default function HrEmployeesPage() {
       {showModal && (
         <div className="modal show d-block" tabIndex={-1} style={{ backgroundColor: 'rgba(0,0,0,.5)' }}>
           <div className="modal-dialog modal-xl modal-dialog-scrollable">
-            <div className="modal-content">
-              <form onSubmit={saveEmployee}>
+            <div className="modal-content" style={{ maxHeight: '90vh' }}>
+              <form
+                onSubmit={saveEmployee}
+                className="d-flex flex-column overflow-hidden"
+                style={{ minHeight: 0, flex: '1 1 auto' }}
+              >
                 <div className="modal-header">
                   <h5 className="modal-title">
                     {editing ? `Edit ${editing.employeeCode} — ${editing.fullName}` : 'Register New Employee'}
@@ -398,7 +411,7 @@ export default function HrEmployeesPage() {
                     aria-label="Close"
                   ></button>
                 </div>
-                <div className="modal-body">
+                <div className="modal-body overflow-auto">
                   <h6 className="fw-bold text-primary border-bottom pb-2 mb-3">1. Personal &amp; Identity</h6>
                   <div className="row g-3 mb-4">
                     <div className="col-md-4">
@@ -547,7 +560,18 @@ export default function HrEmployeesPage() {
                         ))}
                       </select>
                     </div>
-                    <div className="col-md-3">
+                    <div className="col-md-2">
+                      <label className="form-label small fw-semibold">Payroll Group</label>
+                      <select
+                        className="form-select form-select-sm"
+                        value={form.employeeGroup}
+                        onChange={(e) => setForm({ ...form, employeeGroup: e.target.value })}
+                      >
+                        <option value="WORKSHOP">Workshop</option>
+                        <option value="OFFICE">Office / Admin</option>
+                      </select>
+                    </div>
+                    <div className="col-md-2">
                       <label className="form-label small fw-semibold">Employment Type</label>
                       <select
                         className="form-select form-select-sm"
@@ -560,7 +584,7 @@ export default function HrEmployeesPage() {
                         <option value="INTERN">Intern / Apprentice</option>
                       </select>
                     </div>
-                    <div className="col-md-3">
+                    <div className="col-md-2">
                       <label className="form-label small fw-semibold">Status</label>
                       <select
                         className="form-select form-select-sm"
@@ -606,7 +630,7 @@ export default function HrEmployeesPage() {
                   <h6 className="fw-bold text-primary border-bottom pb-2 mb-3">3. Compensation &amp; Banking</h6>
                   <div className="row g-3 mb-3">
                     <div className="col-md-3">
-                      <label className="form-label small fw-semibold">Base Salary (ETB)</label>
+                      <label className="form-label small fw-semibold">Basic Salary (ETB)</label>
                       <NumberInput
                         min={0}
                         step="0.01"
@@ -616,8 +640,8 @@ export default function HrEmployeesPage() {
                         onValueChange={(val) => setForm({ ...form, baseSalary: Math.max(0, val) })}
                       />
                     </div>
-                    <div className="col-md-2">
-                      <label className="form-label small fw-semibold">Transport Allow.</label>
+                    <div className="col-md-3">
+                      <label className="form-label small fw-semibold">Taxable Transport</label>
                       <NumberInput
                         min={0}
                         step="0.01"
@@ -627,7 +651,18 @@ export default function HrEmployeesPage() {
                         onValueChange={(val) => setForm({ ...form, transportAllowance: Math.max(0, val) })}
                       />
                     </div>
-                    <div className="col-md-2">
+                    <div className="col-md-3">
+                      <label className="form-label small fw-semibold">Telephone Allow.</label>
+                      <NumberInput
+                        min={0}
+                        step="0.01"
+                        allowDecimal
+                        className="form-control form-control-sm"
+                        value={form.telephoneAllowance}
+                        onValueChange={(val) => setForm({ ...form, telephoneAllowance: Math.max(0, val) })}
+                      />
+                    </div>
+                    <div className="col-md-3">
                       <label className="form-label small fw-semibold">Housing Allow.</label>
                       <NumberInput
                         min={0}
@@ -638,8 +673,8 @@ export default function HrEmployeesPage() {
                         onValueChange={(val) => setForm({ ...form, housingAllowance: Math.max(0, val) })}
                       />
                     </div>
-                    <div className="col-md-2">
-                      <label className="form-label small fw-semibold">Other Allow.</label>
+                    <div className="col-md-3">
+                      <label className="form-label small fw-semibold">Other Taxable Allow.</label>
                       <NumberInput
                         min={0}
                         step="0.01"
@@ -650,7 +685,20 @@ export default function HrEmployeesPage() {
                       />
                     </div>
                     <div className="col-md-3">
-                      <label className="form-label small fw-semibold">Mechanic Commission (%)</label>
+                      <label className="form-label small fw-semibold">Non-Taxable Transport</label>
+                      <NumberInput
+                        min={0}
+                        step="0.01"
+                        allowDecimal
+                        className="form-control form-control-sm"
+                        value={form.nonTaxableTransportAllowance}
+                        onValueChange={(val) =>
+                          setForm({ ...form, nonTaxableTransportAllowance: Math.max(0, val) })
+                        }
+                      />
+                    </div>
+                    <div className="col-md-3">
+                      <label className="form-label small fw-semibold">Commission (% Optional)</label>
                       <NumberInput
                         min={0}
                         max={100}

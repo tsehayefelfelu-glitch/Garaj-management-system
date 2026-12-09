@@ -58,6 +58,33 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar }) => {
     if (path.startsWith('/vehicles')) return [{ label: 'Vehicles' }];
     if (path.startsWith('/customers')) return [{ label: 'Customers' }];
     if (path.startsWith('/reports')) return [{ label: 'Reports & Analytics' }];
+    if (path === '/finance/advances') {
+      return [{ label: 'Finance' }, { label: 'Advances & Loans' }];
+    }
+    if (path === '/finance/payroll') {
+      return [{ label: 'Finance' }, { label: 'Payroll' }];
+    }
+    if (path === '/finance/payroll/[id]/print') {
+      return [
+        { label: 'Finance' },
+        { label: 'Payroll', href: '/finance/payroll' },
+        { label: 'Print Payroll Sheet' },
+      ];
+    }
+    if (path === '/finance/payroll/[id]/payslip/[employeeId]') {
+      return [
+        { label: 'Finance' },
+        { label: 'Payroll', href: '/finance/payroll' },
+        { label: 'Payslip' },
+      ];
+    }
+    if (path.startsWith('/finance/payroll/')) {
+      return [
+        { label: 'Finance' },
+        { label: 'Payroll', href: '/finance/payroll' },
+        { label: 'Payroll Sheet' },
+      ];
+    }
     if (path === '/hr') return [{ label: 'HR Overview' }];
     if (path === '/hr/attendance') {
       return [{ label: 'HR Overview', href: '/hr' }, { label: 'Attendance & Overtime' }];

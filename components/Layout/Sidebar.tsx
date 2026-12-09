@@ -29,6 +29,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen }) => {
   const showInventory = ['ADMIN', 'MANAGER', 'STOREKEEPER'].includes(role);
   const showReports = ['ADMIN', 'MANAGER', 'CASHIER'].includes(role);
   const showHR = ['ADMIN', 'MANAGER'].includes(role);
+  const showFinance = ['ADMIN', 'MANAGER'].includes(role);
   const showStaffMgmt = ['ADMIN'].includes(role);
   const showAuditLogs = ['ADMIN'].includes(role);
 
@@ -185,7 +186,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen }) => {
 
         {showHR && (
           <>
-            <li className="sidebar-header">HR &amp; PAYROLL</li>
+            <li className="sidebar-header">HR</li>
             <li className={`sidebar-item ${currentPath === '/hr' ? 'active' : ''}`}>
               <Link href="/hr">
                 <i className="bi bi-person-badge"></i>
@@ -210,18 +211,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen }) => {
                 <span>Leave Requests</span>
               </Link>
             </li>
-            <li className={`sidebar-item ${isActive('/hr/advances') ? 'active' : ''}`}>
-              <Link href="/hr/advances">
-                <i className="bi bi-wallet2"></i>
-                <span>Advances &amp; Loans</span>
-              </Link>
-            </li>
-            <li className={`sidebar-item ${isActive('/hr/payroll') ? 'active' : ''}`}>
-              <Link href="/hr/payroll">
-                <i className="bi bi-cash-coin"></i>
-                <span>Payroll</span>
-              </Link>
-            </li>
             <li className={`sidebar-item ${isActive('/hr/disciplinary') ? 'active' : ''}`}>
               <Link href="/hr/disciplinary">
                 <i className="bi bi-folder-check"></i>
@@ -232,6 +221,24 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen }) => {
               <Link href="/hr/departments">
                 <i className="bi bi-diagram-3"></i>
                 <span>Departments &amp; Shifts</span>
+              </Link>
+            </li>
+          </>
+        )}
+
+        {showFinance && (
+          <>
+            <li className="sidebar-header">FINANCE</li>
+            <li className={`sidebar-item ${isActive('/finance/payroll') ? 'active' : ''}`}>
+              <Link href="/finance/payroll">
+                <i className="bi bi-cash-coin"></i>
+                <span>Payroll</span>
+              </Link>
+            </li>
+            <li className={`sidebar-item ${isActive('/finance/advances') ? 'active' : ''}`}>
+              <Link href="/finance/advances">
+                <i className="bi bi-wallet2"></i>
+                <span>Advances &amp; Loans</span>
               </Link>
             </li>
           </>

@@ -3,6 +3,7 @@ import Head from 'next/head';
 import Link from 'next/link';
 import axios from 'axios';
 import { confirmModal, useToast } from '@/context/ToastContext';
+import NumberInput from '@/components/Shared/NumberInput';
 
 interface RequestItem {
   id?: string;
@@ -444,22 +445,20 @@ export default function PurchaseRequestsPage() {
                             <td><input className="form-control form-control-sm" value={item.partName} disabled={isPurchasedEdit} onChange={(e) => updateItem(index, { partName: e.target.value })} required /></td>
                             <td><input className="form-control form-control-sm" value={item.category} disabled={isPurchasedEdit} onChange={(e) => updateItem(index, { category: e.target.value })} /></td>
                             <td><select className="form-select form-select-sm" value={item.unit} disabled={isPurchasedEdit} onChange={(e) => updateItem(index, { unit: e.target.value })}><option>Pcs</option><option>Lit</option><option>Set</option><option>Kg</option></select></td>
-                            <td><input type="number" min="0" className="form-control form-control-sm" value={item.currentStock} disabled={isPurchasedEdit} onChange={(e) => updateItem(index, { currentStock: Number(e.target.value) })} /></td>
-                            <td><input type="number" min="1" className="form-control form-control-sm" value={item.requestedQty} disabled={isPurchasedEdit} onChange={(e) => updateItem(index, { requestedQty: Number(e.target.value) })} required /></td>
+                            <td><NumberInput min={0} className="form-control form-control-sm" value={item.currentStock} disabled={isPurchasedEdit} onValueChange={(val) => updateItem(index, { currentStock: Math.max(0, val) })} /></td>
+                            <td><NumberInput min={1} fallbackValue={1} className="form-control form-control-sm" value={item.requestedQty} disabled={isPurchasedEdit} onValueChange={(val) => updateItem(index, { requestedQty: Math.max(1, val) })} required /></td>
                             {editing && (
                               <>
                                 <td style={{ minWidth: 130 }}>
-                                  <input
-                                    type="number"
-                                    min="0"
+                                  <NumberInput
+                                    min={0}
                                     step="0.01"
+                                    allowDecimal
                                     placeholder="0.00"
                                     className="form-control form-control-sm text-end"
-                                    value={item.estimatedUnitPrice || ''}
-                                    onChange={(e) =>
-                                      updateItem(index, {
-                                        estimatedUnitPrice: e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)),
-                                      })
+                                    value={item.estimatedUnitPrice}
+                                    onValueChange={(val) =>
+                                      updateItem(index, { estimatedUnitPrice: Math.max(0, val) })
                                     }
                                   />
                                 </td>
@@ -529,17 +528,15 @@ export default function PurchaseRequestsPage() {
                         <td>{item.partName}</td>
                         <td className="text-end text-nowrap">{item.requestedQty} {item.unit}</td>
                         <td style={{ width: 150 }}>
-                          <input
-                            type="number"
-                            min="0"
+                          <NumberInput
+                            min={0}
                             step="0.01"
+                            allowDecimal
                             placeholder="0.00"
                             className="form-control form-control-sm text-end"
-                            value={item.estimatedUnitPrice || ''}
-                            onChange={(e) =>
-                              updateReceiveItem(index, {
-                                estimatedUnitPrice: e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)),
-                              })
+                            value={item.estimatedUnitPrice}
+                            onValueChange={(val) =>
+                              updateReceiveItem(index, { estimatedUnitPrice: Math.max(0, val) })
                             }
                           />
                         </td>

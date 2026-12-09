@@ -28,8 +28,10 @@ export default function EmployeeProfilePage() {
   const totalPackage =
     (employee.baseSalary || 0) +
     (employee.transportAllowance || 0) +
+    (employee.telephoneAllowance || 0) +
     (employee.housingAllowance || 0) +
-    (employee.otherAllowance || 0);
+    (employee.otherAllowance || 0) +
+    (employee.nonTaxableTransportAllowance ?? 600);
 
   return (
     <>
@@ -125,11 +127,13 @@ export default function EmployeeProfilePage() {
                   </dd>
                   <dt className="col-5 text-muted">Base Salary</dt>
                   <dd className="col-7 fw-semibold">ETB {(employee.baseSalary || 0).toLocaleString()}</dd>
-                  <dt className="col-5 text-muted">Allowances (T / H / O)</dt>
+                  <dt className="col-5 text-muted">Allowances (Tax.T / Tel / H / O / Non-Tax)</dt>
                   <dd className="col-7">
                     {(employee.transportAllowance || 0).toLocaleString()} /{' '}
+                    {(employee.telephoneAllowance || 0).toLocaleString()} /{' '}
                     {(employee.housingAllowance || 0).toLocaleString()} /{' '}
-                    {(employee.otherAllowance || 0).toLocaleString()}
+                    {(employee.otherAllowance || 0).toLocaleString()} /{' '}
+                    {(employee.nonTaxableTransportAllowance ?? 600).toLocaleString()}
                   </dd>
                   <dt className="col-5 text-muted">Total Package</dt>
                   <dd className="col-7 fw-bold text-primary">ETB {totalPackage.toLocaleString()}</dd>
@@ -235,7 +239,7 @@ export default function EmployeeProfilePage() {
             <div className="card border-0 shadow-sm h-100">
               <div className="card-header bg-white fw-bold py-3 d-flex justify-content-between align-items-center">
                 <span>Recent Payslips &amp; Disciplinary</span>
-                <Link href="/hr/payroll" className="small fw-normal text-decoration-none">Open Payroll</Link>
+                <Link href="/finance/payroll" className="small fw-normal text-decoration-none">Open Finance Payroll</Link>
               </div>
               <div className="table-responsive">
                 <table className="table table-sm align-middle mb-0">
@@ -251,7 +255,7 @@ export default function EmployeeProfilePage() {
                         {(employee.payrollItems || []).map((p: any) => (
                           <tr key={p.id}>
                             <td className="small fw-semibold">
-                              <Link href={`/hr/payroll/${p.payrollRun.id}/payslip/${employee.id}`} className="text-decoration-none">
+                              <Link href={`/finance/payroll/${p.payrollRun.id}/payslip/${employee.id}`} className="text-decoration-none">
                                 {p.payrollRun.payrollNumber}
                               </Link>
                             </td>

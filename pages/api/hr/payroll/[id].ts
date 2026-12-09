@@ -17,6 +17,7 @@ const runInclude = {
           pensionNumber: true,
           bankName: true,
           bankAccount: true,
+          employeeGroup: true,
           employmentType: true,
           taxExempt: true,
           pensionExempt: true,
@@ -63,7 +64,7 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
           return { error: 'Paid payroll runs are locked and cannot be modified', statusCode: 409 };
         }
 
-        // Update DRAFT line adjustments (bonusPay / otherDeductions / advanceDeduction / notes)
+        // Update DRAFT line adjustments (overtimePay / bonusPay / nonTaxableTransport / otherDeductions / advanceDeduction / notes)
         if (Array.isArray(req.body?.items)) {
           if (existing.status !== 'DRAFT') {
             return { error: 'Only DRAFT payroll runs can be edited', statusCode: 409 };
@@ -75,7 +76,11 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
               return { error: 'Payroll line item not found', statusCode: 400 };
             }
 
+            const overtimePay = round2(parseNonNegativeNumber(raw.overtimePay, 'Overtime pay', existingItem.overtimePay));
             const bonusPay = round2(parseNonNegativeNumber(raw.bonusPay, 'Bonus pay', existingItem.bonusPay));
+            const nonTaxableTransport = round2(
+              parseNonNegativeNumber(raw.nonTaxableTransport, 'Non-taxable transport', existingItem.nonTaxableTransport)
+            );
             const otherDeductions = round2(
               parseNonNegativeNumber(raw.otherDeductions, 'Other deductions', existingItem.otherDeductions)
             );
@@ -85,8 +90,12 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
 
             const calc = calculatePayrollLine({
               baseSalary: existingItem.baseSalary,
-              allowances: existingItem.allowances,
-              overtimePay: existingItem.overtimePay,
+              taxableTransport: existingItem.taxableTransport,
+              telephoneAllowance: existingItem.telephoneAllowance,
+              housingAllowance: existingItem.housingAllowance,
+              otherTaxableAllowance: existingItem.otherTaxableAllowance,
+              nonTaxableTransport,
+              overtimePay,
               commissionPay: existingItem.commissionPay,
               bonusPay,
               absenceDeduction: existingItem.absenceDeduction,
@@ -100,7 +109,11 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
             await tx.payrollItem.update({
               where: { id: existingItem.id },
               data: {
+                overtimePay,
                 bonusPay,
+                nonTaxableTransport,
+                allowances: calc.allowances,
+                totalTaxable: calc.totalTaxable,
                 otherDeductions,
                 advanceDeduction,
                 grossPay: calc.grossPay,
@@ -166,7 +179,19 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse, use
           where: { id },
           data: {
             status: nextStatus || existing.status,
+            periodLabel:
+              req.body?.periodLabel === undefined ? existing.periodLabel : parseOptionalString(req.body.periodLabel),
+            preparedByName:
+              req.body?.preparedByName === undefined
+                ? existing.preparedByName
+                : parseOptionalString(req.body.preparedByName),
             approvedBy: nextStatus === 'APPROVED' ? user.fullName : existing.approvedBy,
+            approvedByName:
+              req.body?.approvedByName === undefined
+                ? nextStatus === 'APPROVED' && !existing.approvedByName
+                  ? user.fullName
+                  : existing.approvedByName
+                : parseOptionalString(req.body.approvedByName),
             notes: req.body?.notes === undefined ? existing.notes : parseOptionalString(req.body.notes),
             totalGross,
             totalDeductions,

@@ -53,7 +53,13 @@ export default requireAuth(async (req: NextApiRequest, res: NextApiResponse) => 
 
     const monthlyBasePayrollEstimate = activeEmployees.reduce(
       (sum, e) =>
-        sum + e.baseSalary + e.transportAllowance + e.housingAllowance + e.otherAllowance,
+        sum +
+        e.baseSalary +
+        e.transportAllowance +
+        e.telephoneAllowance +
+        e.housingAllowance +
+        e.otherAllowance +
+        e.nonTaxableTransportAllowance,
       0
     );
 

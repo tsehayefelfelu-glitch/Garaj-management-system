@@ -1,5 +1,6 @@
 export const HR_ALLOWED_ROLES = ['ADMIN', 'MANAGER'];
 export const EMPLOYMENT_TYPES = ['PERMANENT', 'CONTRACT', 'DAILY_WORKER', 'INTERN'] as const;
+export const EMPLOYEE_GROUPS = ['WORKSHOP', 'OFFICE'] as const;
 export const EMPLOYEE_STATUSES = ['ACTIVE', 'ON_LEAVE', 'SUSPENDED', 'TERMINATED'] as const;
 export const GENDERS = ['MALE', 'FEMALE'] as const;
 export const ATTENDANCE_STATUSES = ['PRESENT', 'LATE', 'ABSENT', 'HALF_DAY', 'ON_LEAVE', 'HOLIDAY'] as const;
@@ -90,6 +91,16 @@ export function parseEmployeePayload(body: Record<string, unknown>, isUpdate = f
     throw new Error('Invalid employment type');
   }
 
+  const employeeGroup =
+    body.employeeGroup === undefined
+      ? isUpdate
+        ? undefined
+        : 'WORKSHOP'
+      : String(body.employeeGroup).toUpperCase();
+  if (employeeGroup && !EMPLOYEE_GROUPS.includes(employeeGroup as any)) {
+    throw new Error('Employee group must be WORKSHOP or OFFICE');
+  }
+
   const status =
     body.status === undefined
       ? isUpdate
@@ -143,6 +154,7 @@ export function parseEmployeePayload(body: Record<string, unknown>, isUpdate = f
     ...(body.tinNumber !== undefined ? { tinNumber: parseOptionalString(body.tinNumber) } : {}),
     ...(body.pensionNumber !== undefined ? { pensionNumber: parseOptionalString(body.pensionNumber) } : {}),
     ...(employmentType !== undefined ? { employmentType } : {}),
+    ...(employeeGroup !== undefined ? { employeeGroup } : {}),
     ...(status !== undefined ? { status } : {}),
     ...(hireDate !== undefined ? { hireDate } : {}),
     ...(body.probationEndDate !== undefined
@@ -158,13 +170,24 @@ export function parseEmployeePayload(body: Record<string, unknown>, isUpdate = f
       ? { baseSalary: parseNonNegativeNumber(body.baseSalary, 'Base salary') }
       : {}),
     ...(body.transportAllowance !== undefined
-      ? { transportAllowance: parseNonNegativeNumber(body.transportAllowance, 'Transport allowance') }
+      ? { transportAllowance: parseNonNegativeNumber(body.transportAllowance, 'Taxable transport allowance') }
+      : {}),
+    ...(body.telephoneAllowance !== undefined
+      ? { telephoneAllowance: parseNonNegativeNumber(body.telephoneAllowance, 'Telephone allowance') }
       : {}),
     ...(body.housingAllowance !== undefined
       ? { housingAllowance: parseNonNegativeNumber(body.housingAllowance, 'Housing allowance') }
       : {}),
     ...(body.otherAllowance !== undefined
-      ? { otherAllowance: parseNonNegativeNumber(body.otherAllowance, 'Other allowance') }
+      ? { otherAllowance: parseNonNegativeNumber(body.otherAllowance, 'Other taxable allowance') }
+      : {}),
+    ...(body.nonTaxableTransportAllowance !== undefined
+      ? {
+          nonTaxableTransportAllowance: parseNonNegativeNumber(
+            body.nonTaxableTransportAllowance,
+            'Non-taxable transport allowance'
+          ),
+        }
       : {}),
     ...(commissionRate !== undefined ? { commissionRate } : {}),
     ...(body.taxExempt !== undefined ? { taxExempt: Boolean(body.taxExempt) } : {}),
